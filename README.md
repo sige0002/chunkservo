@@ -8,7 +8,7 @@ Run a two-joint example that includes a delayed solve, an out-of-order packet an
 uvx --from git+https://github.com/sige0002/chunkservo chunkservo demo --out run
 ```
 
-Open `run/report.html` to scrub the timeline and inspect each decision. The demo runs offline after installation. [Download a precomputed report](https://github.com/sige0002/chunkservo/raw/main/docs/demo.html) to try the viewer without Python.
+Open `run/report.html` to scrub the timeline and inspect each decision. The demo runs offline after installation. [Download the demo ZIP](https://github.com/sige0002/chunkservo/raw/main/docs/demo.zip), extract `demo.html` and open it without Python.
 
 ## Does the deadline cost tracking accuracy?
 

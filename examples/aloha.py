@@ -42,7 +42,7 @@ TIME = TICKS / RATE
 SEED = 21447
 
 
-def read(source: Path | None):
+def read(source: Path | None, *, n: int = 85):
     with tempfile.TemporaryDirectory() as tmp:
         if source is None:
             source = Path(tmp) / "input.parquet"
@@ -52,11 +52,10 @@ def read(source: Path | None):
             source.stat().st_size != SIZE
             or hashlib.sha256(source.read_bytes()).hexdigest() != DIGEST
         ):
-            raise ValueError("expected the pinned 9 MB Mobile ALOHA table, check SHA-256")
+            raise ValueError("expected the pinned ALOHA table, check SHA-256")
         table = pq.read_table(
             source, columns=["episode_index", "frame_index", "timestamp", "action"]
         )
-    n = 85
     ep = table["episode_index"].to_numpy()
     frames = table["frame_index"].to_numpy()
     np.testing.assert_array_equal(ep, np.repeat(np.arange(n), LENGTH))
@@ -94,8 +93,8 @@ class Replay:
     rejected: Counter
 
 
-def spline(data: Trial, weight: float) -> Replay:
-    p = Planner(data.reference[0], LIMITS, knot_dt=0.02, smoothness=weight)
+def spline(data: Trial, weight: float, *, terminal: str = "free") -> Replay:
+    p = Planner(data.reference[0], LIMITS, knot_dt=0.02, smoothness=weight, terminal=terminal)
     state = np.zeros((len(TIME), 3, len(AXES)))
     refused = Counter()
     for tick, t in enumerate(TIME):

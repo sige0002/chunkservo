@@ -81,7 +81,16 @@ def replay(config: dict) -> dict:
     options = config.get("planner", {})
     _fields(
         options,
-        ["start_time", "knot_dt", "horizon", "max_age", "smoothness", "max_error"],
+        [
+            "start_time",
+            "knot_dt",
+            "horizon",
+            "max_age",
+            "smoothness",
+            "max_error",
+            "terminal",
+            "max_endpoint_error",
+        ],
         [],
         "planner",
     )
@@ -134,6 +143,8 @@ def replay(config: dict) -> dict:
         )
         if update.peak_error is not None:
             record["peak_error"] = update.peak_error.tolist()
+        if update.endpoint_error is not None:
+            record["endpoint_error"] = update.endpoint_error.tolist()
         updates.append(record)
         if update.accepted:
             history.append((t, planner.plan, i))

@@ -28,7 +28,13 @@ def _operators(n: int, smoothness: float) -> tuple[Vector, ...]:
 
 
 def _fit(
-    inherited: Vector, targets: Vector, h: float, bounds: _Bounds, smoothness: float
+    inherited: Vector,
+    targets: Vector,
+    h: float,
+    bounds: _Bounds,
+    smoothness: float,
+    endpoint: bool = False,
+    tolerance: Vector | None = None,
 ) -> Vector | None:
     """Return *new* controls after the three inherited points. None rejects all axes."""
     n, dof = len(targets) - 1, targets.shape[1]
@@ -57,7 +63,78 @@ def _fit(
     if not np.isfinite(linear).all() or not np.isfinite(rhs).all():
         return None
     result = np.empty((n, dof))
+    pinned = np.zeros(dof, dtype=bool)
+    soft = None
+    if endpoint:
+        # The last free control is repeated three times and equals q(rest_at).
+        # DAQP marks a simple equality with the active + immutable bits.
+        sense = np.zeros(rhs.shape[2], dtype=np.int32)
+        sense[n - 3] = 5
     for axis in range(dof):
+        if endpoint:
+            pos = targets[-1, axis]
+            lo, hi = rhs[:, axis].copy()
+            target = goal[-1, axis]
+            if bounds.lower[axis] <= pos <= bounds.upper[axis]:
+                lo[n - 3] = hi[n - 3] = target
+                x, _, flag, _ = daqp.solve(
+                    hess,
+                    linear[axis],
+                    rows,
+                    hi,
+                    lo,
+                    sense,
+                    primal_tol=1e-9,
+                    dual_tol=1e-9,
+                    iter_limit=1000,
+                )
+                if flag == 1 and np.isfinite(x).all() and abs(x[-1] - target) <= 1e-7:
+                    result[:-2, axis] = x
+                    pinned[axis] = True
+                    continue
+            # A feasible tolerance band may exist even when the center does not.
+            if tolerance is not None and tolerance[axis] > 0.0:
+                radius_end = tolerance[axis] / scale[axis]
+                # Leave roundoff slack for the independent check in user units.
+                r = radius_end * (1.0 - 1e-10)
+                lo[n - 3] = max(rhs[0, axis, n - 3], target - r)
+                hi[n - 3] = min(rhs[1, axis, n - 3], target + r)
+                if lo[n - 3] < hi[n - 3]:
+                    x, _, flag, _ = daqp.solve(
+                        hess,
+                        linear[axis],
+                        rows,
+                        hi,
+                        lo,
+                        primal_tol=1e-9,
+                        dual_tol=1e-9,
+                        iter_limit=1000,
+                    )
+                    if flag == 1 and np.isfinite(x).all():
+                        result[:-2, axis] = x
+                        continue
+            # When the hard target cannot be used, prioritize reducing its
+            # residual. The finite penalty is not a reachability proof.
+            if soft is None:
+                soft = hess.copy()
+                soft[-1, -1] += 4096
+            penalized = linear[axis].copy()
+            penalized[-1] -= 4096 * target
+            x, _, flag, _ = daqp.solve(
+                soft,
+                penalized,
+                rows,
+                rhs[1, axis],
+                rhs[0, axis],
+                primal_tol=1e-9,
+                dual_tol=1e-9,
+                iter_limit=1000,
+            )
+            if flag == 1 and np.isfinite(x).all():
+                result[:-2, axis] = x
+                continue
+        # Fall back only on this axis. Report the error even if the caller
+        # subsequently rejects the whole packet for missing its budget.
         x, _, flag, _ = daqp.solve(
             hess,
             linear[axis],
@@ -73,6 +150,7 @@ def _fit(
         result[:-2, axis] = x
     result[-2:] = result[-3]
     result = result * scale + base
+    result[-3:, pinned] = targets[-1, pinned]
     # Restore active position bounds after roundoff. The caller rechecks all
     # derivative bounds on the exact array that will be handed to the sampler.
     return np.clip(result, bounds.lower, bounds.upper)

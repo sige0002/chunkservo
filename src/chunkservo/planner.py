@@ -43,6 +43,7 @@ class Candidate:
     peak_error: Vector | None
     preview: Plan | None
     _parent: _Snapshot = field(repr=False)
+    endpoint_error: Vector | None = None
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -56,6 +57,7 @@ class Update:
     skipped: int
     used: int
     peak_error: Vector | None
+    endpoint_error: Vector | None = None
 
 
 def _after(t: float, boundary: float) -> bool:
@@ -91,6 +93,9 @@ class Planner:
     Only the latest accepted plan is active. The initial plan holds q0 at rest.
     Plan on an inference worker with prepare, then call commit before its splice.
     For deterministic simulations, submit does both at the given logical time.
+    With terminal="target" request the last row at rest, prioritizing the
+    residual on axes where the equality solve fails. Set
+    max_endpoint_error to reject packets that miss a per-axis budget.
     """
 
     def __init__(
@@ -104,6 +109,8 @@ class Planner:
         max_age: float = 0.25,
         smoothness: float = 64.0,
         max_error: ArrayLike | None = None,
+        terminal: str = "free",
+        max_endpoint_error: ArrayLike | None = None,
     ) -> None:
         q = _array(q0, "q0")
         if q.ndim != 1 or not len(q):
@@ -124,6 +131,16 @@ class Planner:
         self._error = (
             None if max_error is None else _axes(max_error, self._dof, "max_error", positive=True)
         )
+        if not isinstance(terminal, str) or terminal not in ("free", "target"):
+            raise ValueError("terminal must be 'free' or 'target'")
+        self._target = terminal == "target"
+        self._terminal_error = None
+        if max_endpoint_error is not None:
+            if not self._target:
+                raise ValueError("max_endpoint_error requires terminal='target'")
+            self._terminal_error = _axes(max_endpoint_error, self._dof, "max_endpoint_error")
+            if np.any(self._terminal_error < 0.0):
+                raise ValueError("max_endpoint_error must be nonnegative")
         self._grid = _Grid(first, h)
         self._grid.index(first)
         self._lock = threading.Lock()
@@ -198,9 +215,12 @@ class Planner:
                 skipped -= 1
                 t[skipped] = splice
         used = 0
+        residual = None
 
         def result(reason: str, plan: Plan | None = None, error: Vector | None = None) -> Candidate:
-            return Candidate(reason, observed, now, splice, skipped, used, error, plan, prev)
+            return Candidate(
+                reason, observed, now, splice, skipped, used, error, plan, prev, residual
+            )
 
         if now < prev.committed_at or base < old.first:
             return result("time_reversal")
@@ -211,6 +231,12 @@ class Planner:
         if skipped == len(q):
             return result("expired")
         deadline = min(t[-1], observed + self._horizon)
+        if self._target:
+            if _after(t[-1], deadline):
+                return result("endpoint_after_horizon")
+            # Respect the actual timestamp, including a row nominally equal
+            # to observed + horizon computed along a different float path.
+            deadline = t[-1]
         end = math.floor(grid.index(deadline))
         if grid.time(end) > deadline:
             end -= 1
@@ -224,6 +250,10 @@ class Planner:
             if not stop or t[stop - 1] < grid.time(end):
                 t[stop] = grid.time(end)
                 stop += 1
+        if self._target:
+            # The hold starts on or before the last row. A final off-grid
+            # command must still be compared against the true endpoint.
+            stop = len(t)
         used = stop - skipped
         if not used:
             return result("no_waypoints")
@@ -236,9 +266,19 @@ class Planner:
         knots = grid.origin + np.arange(join, end + 1) / (1.0 / grid.dt)
         with np.errstate(over="ignore", divide="ignore", invalid="ignore", under="ignore"):
             goals = _resample(times_in, rows, knots, old.sample(splice).q)
+            if self._target:
+                goals[-1] = rows[-1]
             if not np.isfinite(goals).all():
                 return result("numerics")
-            tail = _fit(prefix[-3:], goals, grid.dt, self._bounds, self._smooth)
+            tail = _fit(
+                prefix[-3:],
+                goals,
+                grid.dt,
+                self._bounds,
+                self._smooth,
+                self._target,
+                self._terminal_error,
+            )
             if tail is None:
                 return result("solve_failed")
             plan = Plan(grid.origin, grid.dt, base, _readonly(np.vstack((prefix, tail))))
@@ -247,6 +287,11 @@ class Planner:
             peak = _readonly(abs(plan.positions(times_in) - rows).max(axis=0))
             if not np.isfinite(peak).all():
                 return result("numerics")
+            residual = _readonly(abs(plan.controls[-1] - rows[-1]))
+            if not np.isfinite(residual).all():
+                return result("numerics")
+            if self._terminal_error is not None and np.any(residual > self._terminal_error):
+                return result("endpoint_error", error=peak)
             if self._error is not None and np.any(peak > self._error):
                 return result("tracking_error", error=peak)
         return result("ready", plan, peak)
@@ -275,6 +320,7 @@ class Planner:
                 c.skipped,
                 c.used,
                 c.peak_error,
+                c.endpoint_error,
             )
 
     def submit(

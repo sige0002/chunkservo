@@ -124,6 +124,7 @@ footer{margin:14px 1px 0;color:var(--sub);font-size:12px}
     <div class="row"><span>Observation</span><span id="obs"></span></div>
     <div class="row"><span>Proposed splice</span><span id="splice"></span></div>
     <div class="row"><span>Active hold starts</span><span id="hold"></span></div>
+    <div class="row"><span>Final retained target error</span><span id="endpoint"></span></div>
     <div class="row"><span>Peak waypoint error</span><span id="err"></span></div>
     <div id="reason"></div>
    </section>
@@ -147,6 +148,8 @@ const reasons={
  short_horizon:'Fewer than three knot intervals remain.',
  no_waypoints:'No target falls in the available interval.',
  late_commit:'The result became available after the planned splice.',
+ endpoint_error:'The final command would miss the endpoint tolerance.',
+ endpoint_after_horizon:'The final timestamp exceeds the configured horizon.',
  tracking_error:'A retained target exceeded the configured error tolerance.',
  superseded:'A different plan became active during preparation.',
  solve_failed:'A solution was unavailable. The previous plan is intact.',
@@ -178,6 +181,7 @@ function inspect(i) {
  else if(packet.top<bounds.top) list.scrollTop-=bounds.top-packet.top;
  set('decision','Packet '+e.packet+' · '+e.reason.replaceAll('_',' '));
  set('obs',sec(e.observed_at)); set('splice',sec(e.splice)); set('hold',sec(e.rest_at));
+ set('endpoint',e.endpoint_error?e.endpoint_error[axis].toPrecision(4):'—');
  set('err',e.peak_error?e.peak_error[axis].toPrecision(4):'—');
  set('reason',reasons[e.reason]||'The previous plan is intact.');
 }

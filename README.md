@@ -5,24 +5,25 @@
 Run a two-joint example that includes a delayed solve, an out-of-order packet and an inference outage.
 
 ```sh
-uvx --from git+https://github.com/sige0002/chunkservo chunkservo demo --out run
+uvx --from git+https://github.com/sige0002/chunkservo chunkservo demo --terminal target --out run
 ```
 
 Open `run/report.html` to scrub the timeline and inspect each decision. The demo runs offline after installation. [Download the demo ZIP](https://github.com/sige0002/chunkservo/raw/main/docs/demo.zip), extract `demo.html` and open it without Python.
 
-## Does the deadline cost tracking accuracy?
+## What if the next packet never comes?
 
-We replayed **70 held-out Mobile ALOHA episodes** with simulated delays and missing packets. With the same requirement to reach rest by the final available waypoint, Chunkservo reduced position RMSE by **11.4%** and RMS tick-averaged jerk by **31.5%** against our tuned, filtered Ruckig adapter with a stopping backup.
+`terminal="target"` asks the reference to reach the last position and stop by its timestamp. A feasible plan can still miss the target. Set `max_endpoint_error` to reject such a packet if a precise handoff matters. Without that option, you get the actual per-joint residual.
 
-| 12 joint targets at 125 Hz | Position RMSE | RMS jerk | Still moving at expiry |
+We replayed **143 ALOHA recordings** with delayed and missing packets. A deadline counted only if every one of 12 joint references reached rest within 0.1° of its target. The closest filtered Ruckig adapter and Chunkservo both scored **428 / 429**. At nearly equal path error, Chunkservo reduced RMS tick-averaged jerk by **45.1%**.
+
+| Reference generator | Rest and target | Position RMSE | RMS jerk |
 | --- | ---: | ---: | ---: |
-| Ruckig position follower | **18.45 mrad** | 84.65 rad/s³ | 115 / 210 |
-| Ruckig + filter + stopping backup | 21.22 mrad | 47.54 rad/s³ | 0 / 210 |
-| Chunkservo, 20 ms knots | 18.81 mrad | **32.57 rad/s³** | **0 / 210** |
+| Ruckig endpoint backup, shared decision | **429 / 429** | 23.40 mrad | 52.16 rad/s³ |
+| Ruckig filtered endpoint backup, independent joints | 428 / 429 | 16.20 mrad | 52.06 rad/s³ |
+| Chunkservo target mode | 428 / 429 | 16.16 mrad | 28.60 rad/s³ |
+| Chunkservo free mode | 38 / 429 | **15.40 mrad** | **21.46 rad/s³** |
 
-The plain follower tracked slightly better overall and often moved past the deadline. The test uses recorded targets and simulated timing. It measures generated references only. [Reproduce the experiment](docs/aloha.md) or [compare Open-RAIL, vla-governor and other Ruckig adapters](docs/benchmarks.md).
-
-![Mobile ALOHA cabinet replay, showing the first missing packet interval and the commanded motion when data resumes.](docs/aloha.svg)
+The one target-mode miss was **10.63°** on a joint. The comparison used no rejection threshold. These are software reference curves with simulated timing. [Read all nine comparisons and reproduce](docs/endpoints.md) · [Original free-mode study](docs/aloha.md) · [Other planners and scope](docs/benchmarks.md)
 
 ## Where it fits
 
@@ -47,6 +48,8 @@ planner = Planner(
     q0=[0.0, 0.0],
     limits=Limits(velocity=2.0, acceleration=12.0, jerk=160.0),
     knot_dt=0.02,
+    terminal="target",
+    max_endpoint_error=np.deg2rad(0.1),
 )
 t = np.arange(31) / 50
 actions = np.column_stack((0.3 * np.sin(4 * t), -0.2 * np.sin(4 * t)))
@@ -56,6 +59,7 @@ update = planner.submit(actions, observed_at=0.0, now=0.100, period=0.02)
 if not update.accepted:
     raise RuntimeError(update.reason)
 print(update.skipped, update.rest_at)  # 5, 0.6
+print(update.endpoint_error)
 print(planner.sample(0.104).q)
 print(planner.sample(0.600).holding)  # True
 ```
@@ -67,7 +71,7 @@ For asynchronous deployment use **`prepare` then `commit`**, with a fresh clock 
 ## Debug a handoff
 
 ```sh
-chunkservo demo --out sample
+chunkservo demo --terminal target --out sample
 chunkservo replay sample/trace.json --out inspection
 ```
 

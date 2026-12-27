@@ -74,6 +74,8 @@ The sample contains `q`, `v`, `a`, `jerk` and `holding`. The latter marks the co
 | `out_of_order`, `stale` | A newer or equal observation already won, or the proposal is too old at the splice. |
 | `expired`, `short_horizon`, `no_waypoints` | No usable future interval. Check the row clock, age, lead and horizon. |
 | `superseded`, `late_commit`, `time_reversal` | Another publication intervened, publication missed the splice or the supplied clock moved backwards. |
+| `endpoint_after_horizon` | The last requested position is outside the target-mode horizon. Increase the horizon or send a shorter packet. |
+| `endpoint_error` | At least one joint missed its terminal budget. The previous plan remains active. |
 | `tracking_error` | At least one retained waypoint exceeded the requested error. Inspect `peak_error`. |
 | `solve_failed`, `numerics`, `time_precision`, `envelope_failed` | The optimization, scaling, time representation or independent control-point check failed. |
 
@@ -124,3 +126,9 @@ An example with a nonuniform schedule follows. `ready_at` is the completion time
 ```
 
 The raw overlay linearly interpolates the most recently accepted original packet, including the prefix before the splice, and holds its last row. The planned reference uses retained rows only. Samples are on the replay clock. Their maxima can miss intersample extrema. Inspect `plan.envelope()` for full-curve bounds.
+
+## Terminal positions
+
+Set `terminal="target"` in Python or `"terminal": "target"` inside the JSON planner object. Add `max_endpoint_error` as a scalar or a list in the axes' own position units. A tolerance of zero requires exact equality. Leave the tolerance out for best effort. With `terminal="free"` (the default), no endpoint equality is requested and a terminal budget is invalid.
+
+`endpoint_error` on a candidate, update or JSON record is the absolute per-axis residual of the proposed hold against the final retained row. A missing value means no residual was available. On rejection the residual belongs to the discarded proposal. The update's `rest_at` belongs to the still-active plan. `max_error` independently checks every retained row. Either gate can reject a packet.

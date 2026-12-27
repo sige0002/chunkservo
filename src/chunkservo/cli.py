@@ -30,6 +30,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         if mode == "replay":
             sub.add_argument("trace", type=Path)
+        else:
+            sub.add_argument(
+                "--terminal",
+                choices=("free", "target"),
+                default="free",
+                help="select a free or last-position terminal hold",
+            )
         sub.add_argument("--out", type=Path, default=Path("out"))
         sub.add_argument(
             "--strict",
@@ -46,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "demo"
             else json.loads(args.trace.read_text(encoding="utf-8"), object_pairs_hook=_unique)
         )
+        if args.command == "demo" and args.terminal == "target":
+            source["planner"]["terminal"] = "target"
         report = replay(source)
         write_report(report, args.out, source=source if args.command == "demo" else None)
     except (OSError, ValueError, TypeError, OverflowError) as exc:

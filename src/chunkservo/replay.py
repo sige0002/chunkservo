@@ -5,13 +5,14 @@ from __future__ import annotations
 import csv
 import json
 import math
+from bisect import bisect_right
 from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 
 from .planner import Planner, _timestamps
-from .spline import Limits, _scalar
+from .spline import Limits, _Grid, _scalar
 
 
 def demo() -> dict:
@@ -64,8 +65,8 @@ def _fields(obj, allowed, required, name):
         raise ValueError(f"invalid {name} fields, require {required}, allow {allowed}")
 
 
-def replay(config: dict) -> dict:
-    """Run the logical receive / ready timeline. Return JSON-compatible results."""
+def _simulate(config: dict):
+    """Process packet arrivals and publication decisions in clock order."""
     _fields(
         config,
         ["q0", "limits", "axes", "hz", "planner", "chunks"],
@@ -148,45 +149,179 @@ def replay(config: dict) -> dict:
         updates.append(record)
         if update.accepted:
             history.append((t, planner.plan, i))
-    end = max(planner.plan.rest_at, updates[-1]["ready_at"]) + 0.2
-    size = (end - initial.start) * hz
+    return initial, history, updates, axes, hz, limits, chunks
+
+
+class Timeline:
+    """Solve once, then inspect the active reference at any planning-clock time.
+
+    Equal-time decisions follow trace order. Only accepted commits replace
+    the active plan. This offline object retains each accepted snapshot.
+    """
+
+    def __init__(self, config: dict):
+        initial, history, updates, axes, hz, limits, chunks = _simulate(config)
+        self.axes = list(axes)
+        self.hz = hz
+        self.start = initial.start
+        self.updates = updates
+        self._decisions = [u["ready_at"] for u in updates]
+        self._times = [self.start]
+        self._plans = [initial]
+        self._commits = [None]
+        self._targets = [None]
+        accepted = {u["packet"]: u for u in updates if u["accepted"]}
+        for ready, plan, i in history:
+            row = chunks[i]
+            y = np.array(row["positions"], dtype=float, copy=True)
+            x = _timestamps(
+                len(y), row["observed_at"], row.get("period"), row.get("first_at"), row.get("times")
+            )
+            self._times.append(ready)
+            self._plans.append(plan)
+            self._commits.append(accepted[i])
+            self._targets.append((x.copy(), y))
+        self.rest_at = self._plans[-1].rest_at
+        self.end = max(self.rest_at, self._decisions[-1])
+        budget = limits._resolve(initial.dof)
+        self.caps = np.array([budget.velocity, budget.acceleration, budget.jerk])
+
+    def _read(self, t):
+        i = bisect_right(self._times, t) - 1
+        if i < 0:
+            raise ValueError("query precedes the start of the trace")
+        ref = self._plans[i].sample(t)
+        target = self._targets[i]
+        if target is None:
+            return ref, ref.q, i
+        x, y = target
+        return ref, np.array([np.interp(t, x, axis) for axis in y.T]), i
+
+    def at(self, time: float) -> dict:
+        """Exact spline sample. The terminal hold continues past the final event."""
+        t = _scalar(time, "time")
+        ref, raw, i = self._read(t)
+        u = self._commits[i]
+        j = bisect_right(self._decisions, t) - 1
+        last = self.updates[j] if j >= 0 else None
+        splice = u["splice"] if u else None
+        if not u:
+            phase = "initial_hold"
+        elif t < splice:
+            phase = "prefix"
+        else:
+            phase = "hold" if ref.holding else "tracking"
+        return {
+            "time": t,
+            "packet": u["packet"] if u else None,
+            "ready_at": u["ready_at"] if u else None,
+            "observed_at": u["observed_at"] if u else None,
+            "age": t - u["observed_at"] if u else None,
+            "splice": splice,
+            "rest_at": self._plans[i].rest_at,
+            "phase": phase,
+            "last_decision": {k: last[k] for k in ("packet", "ready_at", "reason")}
+            if last
+            else None,
+            "holding": ref.holding,
+            "q": ref.q.tolist(),
+            "v": ref.v.tolist(),
+            "a": ref.a.tolist(),
+            "jerk": ref.jerk.tolist(),
+            "raw": raw.tolist() if u else None,
+        }
+
+    def window(self, start: float, stop: float, step: float) -> list[dict]:
+        """Regular samples in [start, stop], including stop if on the grid."""
+        start, stop, step = (
+            _scalar(v, k) for v, k in ((start, "start"), (stop, "stop"), (step, "step"))
+        )
+        if stop < start or step <= 0 or step <= max(math.ulp(start), math.ulp(stop)):
+            raise ValueError("require stop >= start and a positive, representable step")
+        size = (stop - start) / step
+        if not math.isfinite(size) or (size + 1) * len(self.axes) > 1_000_000:
+            raise ValueError("too many samples, shorten the window or increase the step")
+        n = math.floor(size + min(1e-8, 4 * math.ulp(size)))
+        return [self.at(min(stop, start + i * step)) for i in range(n + 1)]
+
+    def _segments(self):
+        """Partition at accepted publications and active knots only."""
+        parts = []
+        for i, (start, plan) in enumerate(zip(self._times, self._plans, strict=True)):
+            next_commit = self._times[i + 1] if i + 1 < len(self._times) else math.inf
+            if start == next_commit:
+                continue
+            grid = _Grid(plan.origin, plan.knot_dt)
+            knots = (
+                grid.time(k) for k in range(plan.first + 1, plan.first + len(plan.controls) - 2)
+            )
+            for t in (start, *(k for k in knots if start < k < next_commit)):
+                if (len(parts) + 1) * plan.dof > 1_000_000:
+                    raise ValueError("too many spline segments for the browser, use a time query")
+                ref = plan.sample(t)
+                parts.append(
+                    dict(
+                        time=t,
+                        q=ref.q.tolist(),
+                        v=ref.v.tolist(),
+                        a=ref.a.tolist(),
+                        jerk=ref.jerk.tolist(),
+                        holding=ref.holding,
+                        packet=self._commits[i]["packet"] if i else None,
+                    )
+                )
+        return parts
+
+
+def _continuous(parts, caps, end):
+    """Exact extrema of each active cubic piece, including one-sided limits."""
+    duration = np.diff([p["time"] for p in parts] + [end])[:, None]
+    v, a, j = (np.array([p[key] for p in parts]) for key in ("v", "a", "jerk"))
+    stationary = np.clip(np.divide(-a, j, out=np.zeros_like(j), where=j != 0), 0, duration)
+
+    def velocity(t):
+        return np.abs(v + t * (a + 0.5 * t * j))
+
+    vmax = np.maximum.reduce([np.abs(v), velocity(duration), velocity(stationary)])
+    amax = np.maximum(np.abs(a), np.abs(a + duration * j))
+    peaks = np.array([x.max(axis=0) for x in (vmax, amax, np.abs(j))])
+    ratios = (peaks / caps).max(axis=1)
+    return dict(
+        start=parts[0]["time"],
+        end=end,
+        peak_velocity_fraction=float(ratios[0]),
+        peak_acceleration_fraction=float(ratios[1]),
+        peak_jerk_fraction=float(ratios[2]),
+    )
+
+
+def replay(config: dict) -> dict:
+    """Run the logical receive / ready timeline. Return JSON-compatible results."""
+    trace = Timeline(config)
+    updates, axes, hz, caps = trace.updates, trace.axes, trace.hz, trace.caps
+    dof = len(axes)
+    size = (trace.end + 0.2 - trace.start) * hz
     if not math.isfinite(size) or size > 200000 or (size + 2) * dof > 1000000:
         raise ValueError("replay too large for the browser report, shorten it or reduce hz")
-    ticks = initial.start + np.arange(math.ceil(size) + 1) / hz
+    ticks = trace.start + np.arange(math.ceil(size) + 1) / hz
     if np.any(ticks[1:] <= ticks[:-1]):
         raise ValueError("insufficient clock precision, use relative seconds")
     q, raw, v, a, j = (np.zeros((len(ticks), dof)) for _ in range(5))
     holding = np.zeros(len(ticks), dtype=bool)
-    active = initial
-    k = 0
-    raw_curve = None
     for tick, now in enumerate(ticks):
-        while k < len(history) and history[k][0] <= now:
-            _, active, i = history[k]
-            row = chunks[i]
-            y = np.asarray(row["positions"], dtype=float)
-            t = _timestamps(
-                len(y), row["observed_at"], row.get("period"), row.get("first_at"), row.get("times")
-            )
-            raw_curve = (t, y)
-            k += 1
-        s = active.sample(now)
+        s, raw[tick], _ = trace._read(now)
         q[tick], v[tick], a[tick], j[tick], holding[tick] = s.q, s.v, s.a, s.jerk, s.holding
-        if raw_curve is None:
-            raw[tick] = s.q
-        else:
-            x, y = raw_curve
-            raw[tick] = [np.interp(now, x, axis) for axis in y.T]
-    budget = limits._resolve(dof)
-    caps = np.array([budget.velocity, budget.acceleration, budget.jerk])
+    segments = trace._segments()
+    n_accepted = len(trace._plans) - 1
     ratios = np.max(np.stack([np.max(abs(z), axis=0) for z in (v, a, j)]) / caps, axis=1)
     return {
         "summary": dict(
-            packets=len(chunks),
-            accepted=len(history),
-            rejected=len(chunks) - len(history),
+            packets=len(updates),
+            accepted=n_accepted,
+            rejected=len(updates) - n_accepted,
             skipped=sum(u["skipped"] for u in updates if u["accepted"]),
-            final_rest_at=planner.plan.rest_at,
+            final_rest_at=trace.rest_at,
+            continuous=_continuous(segments, caps, trace.end),
             ticks=len(ticks),
             hz=hz,
             peak_velocity_fraction=float(ratios[0]),
@@ -194,6 +329,7 @@ def replay(config: dict) -> dict:
             peak_jerk_fraction=float(ratios[2]),
         ),
         "updates": updates,
+        "segments": segments,
         "axes": axes,
         "limits": caps.tolist(),
         "time": ticks.tolist(),

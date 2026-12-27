@@ -21,3 +21,16 @@
 OpenArm の片腕、SO 系の 5 軸、OpenArm 双腕の MuJoCo 記録の 330 エピソードを再生しました。上記の Ruckig 比較構成に対し、target モードの RMS ジャークは 330 件すべてで低下し、軌道の RMSE は 210 件で改善しました。期限内に静止し目標位置にも届いた回数は Chunkservo が 655/660、比較構成が 657/660 でした。[条件と再現方法](multi-robot.md)
 
 LeRobot ACT と Diffusion は小型モデルのランダム重み、openpi はクライアントとローカル模擬サーバーを使って入出力を確認しました。学習済み方策のタスク成功率や実機の性能は測定していません。
+
+## 任意の時刻で指令を取り出す
+
+[539 msで古いパケットが却下される例](https://sige0002.github.io/chunkservo/packets.html#at=0.539&axis=1)では、左のグラフに採用中の計画、右のログに却下理由が出ます。秒数を直接入力し、**Save JSON** で全軸の指令を保存できます。
+
+```sh
+chunkservo demo --at 0.0605 --at 0.539
+chunkservo replay trace.json --from 0.53 --to 0.55 --step 0.001 > window.json
+```
+
+Python なら `Timeline(trace).at(t)` で、その時点までに採用された計画から位置、速度、加速度、右側ジャークを計算します。`packet` は採用された計画、`last_decision` は却下を含む直近の判定です。`prefix` は計画の公開から軌道の接続まで、前の指令を引き継ぐ区間です。実機の計測値は含みません。
+
+制御周期間に収まる短い動作では、CSV上のピークが0でも途中で上限近くに達します。`summary.json` の `continuous` に、公開されていた各区間の解析的なピークを追加しました。[直線指令の比較](endpoints.md#when-the-ranking-reverses)では15条件中6条件で位置誤差と周期平均ジャークの両方がRuckig側で小さく、周期内のジャークまで積分すると順位が変わりました。

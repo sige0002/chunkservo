@@ -97,6 +97,7 @@ function controls() {
       delay: $("delay").value,
       compare: another,
       plot: property,
+      at: String(tick / rate),
     });
     try {
       history.replaceState(null, "", "?" + query);
@@ -203,6 +204,7 @@ function plot() {
   }
   $("clock").value = tick;
   $("time").textContent = (tick / rate).toFixed(3) + " s";
+  $("jumpTime").value = String(Number((tick/rate).toFixed(6)));
   $("values").replaceChildren();
   for (const [kind, labelText, v] of [
     ["primary", "Target", target[tick]],
@@ -250,6 +252,7 @@ $("end").onclick = () => {
   pause();
   tick = deadline;
   plot();
+  saveTime();
 };
 $("clock").oninput = (e) => {
   pause();
@@ -285,6 +288,26 @@ chart.onpointerdown = (e) => {
 chart.onpointermove = (e) => {
   if (chart.hasPointerCapture(e.pointerId)) scrub(e);
 };
+function saveTime() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const locationAtTick = new URL(location.href);
+  locationAtTick.searchParams.set("at", String(tick / rate));
+  try {
+    history.replaceState(null, "", locationAtTick);
+  } catch {
+    // The offline report can be sandboxed.
+  }
+}
+$("jump").onsubmit = (event) => {
+  event.preventDefault();
+  pause();
+  tick = Math.round($("jumpTime").valueAsNumber * rate);
+  plot();
+  saveTime();
+};
+$("jumpTime").onfocus = pause;
+$("clock").onchange = saveTime;
+chart.onpointerup = saveTime;
 new ResizeObserver(plot).observe(chart);
 $("download").onclick = () => {
   const entries = Object.entries(run.runs);
@@ -353,5 +376,9 @@ for (const key of ["case", "compare", "delay", "rate"]) {
       : [...$(key).options].some((o) => o.value === t)
   )
     $(key).value = t;
+}
+const at = params.get("at");
+if (at !== null && at.trim() && Number(at) >= 0 && Number(at) <= last / rate) {
+  tick = Math.round(Number(at) * rate);
 }
 controls();

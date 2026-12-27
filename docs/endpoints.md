@@ -58,3 +58,16 @@ do
 done
 python examples/pool_endpoints.py results
 ```
+
+## When the ranking reverses
+
+Run `python examples/ramp.py` after installing `.[replay]`. The [script](../examples/ramp.py) starts one stationary joint, sends a single 0.25 rad linear ramp of 31 rows at 50 Hz and varies arrival from 32 through 144 ms in 8 ms steps. The reference clock is 125 Hz. Both methods finish at the endpoint at rest by 600 ms. The spline uses target mode, 20 ms knots and weight 64. The Ruckig adapter uses the same guard, lead 9 and radius 5 as above.
+
+| Arrival at 64 ms | Position RMSE, mrad | RMS of tick-average jerk, rad/s³ | RMS of continuous jerk, rad/s³ |
+| --- | ---: | ---: | ---: |
+| Chunkservo | 25.290 | 122.207 | 123.158 |
+| Ruckig with filtered guard | 23.022 | 112.567 | 151.202 |
+
+The adapter has lower position error in **10/15** delays and lower tick-average jerk in **10/15**, with six joint wins. The spline has lower continuous jerk RMS in **15/15**. These are related trials of one synthetic ramp. The adapter can respond on the arrival tick. At 64 ms the spline splices at 80 ms.
+
+Tick averages use the change in acceleration over each 8 ms interval. The continuous comparison integrates squared jerk of the spline pieces and assumes each accepted Ruckig trajectory runs between ticks, including its internal switches. The script verifies the reconstructed Ruckig states against the tick adapter. A controller that reconstructs a different curve from tick samples can have different peaks and RMS. A final quintic example also shows a known generating polynomial beating the spline on its own motion.

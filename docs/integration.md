@@ -197,3 +197,16 @@ The raw overlay linearly interpolates the most recently accepted original packet
 Set `terminal="target"` in Python or `"terminal": "target"` inside the JSON planner object. Add `max_endpoint_error` as a scalar or a list in the axes' own position units. A tolerance of zero requires exact equality. Leave the tolerance out for best effort. With `terminal="free"` (the default), no endpoint equality is requested and a terminal budget is invalid.
 
 `endpoint_error` on a candidate, update or JSON record is the absolute per-axis residual of the proposed hold against the final retained row. A missing value means no residual was available. On rejection the residual belongs to the discarded proposal. The update's `rest_at` belongs to the still-active plan. `max_error` independently checks every retained row. Either gate can reject a packet.
+
+## Time queries
+
+Construct `chunkservo.Timeline(trace_dict)` once per recording. Use `at(t)` for a single time or `window(start, stop, step)` for a regular grid in seconds, including the stop if it falls on the grid. CLI time queries send one JSON object with `axes` and `samples` to stdout and write no report files. `--strict` still considers rejections anywhere in the recording. Use a separate command for `--out`.
+
+- The clock is the trace's planning clock, usually starting at 0. Times before the initial state fail. The final hold continues after the trace.
+- The sampler uses the last accepted commit with `ready_at <= t`. Equal-time commits follow file order. `packet` names the published plan, numbered from zero. `last_decision` can name a later rejection. No packet or raw target exists during the initial hold.
+- `prefix` means the new plan is published and still following its predecessor through the splice. `tracking` begins at the splice. `holding` is the plan's terminal-hold flag, so a motionless prefix can still have `holding=false`. `age` is seconds since the accepted packet's observation.
+- `q`, `v`, `a`, and right-hand `jerk` are the command reference. `raw` interpolates the latest accepted packet's original target rows and clamps outside the packet. This is a debugging overlay. The browser export includes the reference and accepted plan ID. Use Python or the CLI for raw and decision metadata.
+- The CSV and top-level `peak_*_fraction` fields use servo ticks. `summary.json` also contains `continuous`, which evaluates all active cubic pieces over the trace, including pieces superseded before the next tick. It checks acceleration and jerk at the interval boundaries and velocity at the boundaries and internal zeros of acceleration. The maxima span all axes after division by the corresponding limits. This calculation describes the planned curve. Motor dynamics, controller interpolation and actual motion are unobserved.
+- The timeline retains accepted plans and target rows in memory. A time query bypasses the browser tick-count limit. Long traces still need enough memory to process all packets.
+
+The [short pulse regression](../tests/test_timeline.py) has a 1 ms knot interval and 125 Hz servo clock. The motion starts at 1 ms and ends at 8 ms. The tick peak is zero while continuous peak jerk reaches about 99.999% of the configured limit.

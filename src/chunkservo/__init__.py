@@ -4,6 +4,7 @@ from pathlib import Path
 
 from .actions import joint_positions
 from .planner import Candidate, Planner, Update
+from .replay import Timeline
 from .spline import Envelope, Limits, Plan, Reference
 
 
@@ -19,6 +20,7 @@ __all__ = [
     "Plan",
     "Planner",
     "Reference",
+    "Timeline",
     "Update",
     "get_include",
     "joint_positions",

@@ -491,3 +491,28 @@ footer {
     margin-right: 6px;
   }
 }
+
+#jump {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 9px;
+}
+#jump input {
+  width: 8em;
+  font: 12px var(--mono);
+  border: 1px solid #d3e1e5;
+  border-radius: 6px;
+  padding: 6px;
+}
+#jump button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+#jump a {
+  margin-left: auto;
+  color: var(--main);
+}

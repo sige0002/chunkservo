@@ -14,6 +14,27 @@ uvx --from git+https://github.com/sige0002/chunkservo chunkservo demo --terminal
 
 Open `run/report.html` to scrub the timeline and inspect each decision. The demo runs offline after installation. [Download the demo ZIP](https://github.com/sige0002/chunkservo/raw/main/docs/demo.zip), extract `demo.html` and open it without Python.
 
+## Inspect the reference between servo ticks
+
+[Jump to 539 ms in the two-joint trace](https://sige0002.github.io/chunkservo/packets.html#at=0.539&axis=1). An out-of-order packet has just been rejected. The cursor shows the accepted plan still driving the reference, and the packet log explains the rejection. Enter a time in seconds and choose **Save JSON** for all axes. The separate [method comparison](https://sige0002.github.io/chunkservo/?case=reach&at=0.42) snaps to the nearest stored 150 Hz tick.
+
+```sh
+chunkservo demo --at 0.0605 --at 0.539
+chunkservo replay run/trace.json --from 0.53 --to 0.55 --step 0.001 > window.json
+```
+
+```python
+import json
+from pathlib import Path
+from chunkservo import Timeline
+
+trace = Timeline(json.loads(Path("run/trace.json").read_text()))
+point = trace.at(0.539)
+print(point["packet"], point["last_decision"], point["q"], point["jerk"])
+```
+
+Time queries return the actual cubic reference at a planning-clock time. The offline timeline uses the plan published at that instant. A later solve cannot change the past. This matters when a packet arrives between ticks, misses its publication deadline or is rejected. [Clock, prefix and peak semantics](docs/integration.md#time-queries)
+
 ## Can I use my policy?
 
 `joint_positions` accepts a postprocessed NumPy array or PyTorch tensor shaped `[T, D]` or `[1, T, D]`. It also accepts a mapping with an explicit key. Select axes in planner order and leave grippers out.
@@ -43,6 +64,8 @@ We replayed **143 ALOHA recordings** with delayed and missing packets. A deadlin
 | Ruckig filtered endpoint backup, independent joints | 428 / 429 | 16.20 mrad | 52.06 rad/s³ |
 | Chunkservo target mode | 428 / 429 | 16.16 mrad | 28.60 rad/s³ |
 | Chunkservo free mode | 38 / 429 | **15.40 mrad** | **21.46 rad/s³** |
+
+A separate [straight-ramp test](docs/endpoints.md#when-the-ranking-reverses) favored the Ruckig adapter on **both** position error and tick-averaged RMS jerk for 6 of 15 delays. The jerk ranking changed when we integrated inside each tick.
 
 The one target-mode miss was **10.63°** on a joint. The comparison used no rejection threshold. These are software reference curves with simulated timing. [Read all nine comparisons and reproduce](docs/endpoints.md) · [Original free-mode study](docs/aloha.md) · [Other planners and scope](docs/benchmarks.md)
 

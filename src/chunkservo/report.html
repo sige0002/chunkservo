@@ -78,6 +78,12 @@ footer{margin:14px 1px 0;color:var(--sub);font-size:12px}
  .chart{padding:13px 10px}.readout{grid-template-columns:1fr 1fr}canvas{height:330px}
  .key{gap:9px;font-size:11px}.title{margin-bottom:12px}#axis{max-width:185px}
 }
+#jump{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 0}
+#jump label,#source{font-size:12px;color:var(--sub)}
+#exact{width:8.6em;padding:6px 8px;font:13px var(--mono);border-radius:6px;background:white;border:1px solid var(--line);cursor:text}
+#jump button{font-size:12px;padding:6px 10px;white-space:nowrap}
+#source{margin-left:auto;color:var(--teal);font-weight:600}
+#peaks{color:var(--sub);font-size:12px;margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -109,12 +115,19 @@ footer{margin:14px 1px 0;color:var(--sub);font-size:12px}
     <input id="timeline" type="range" min="0" step="1" value="0" aria-label="Replay time">
     <span id="clock"></span>
    </div>
+   <form id="jump">
+    <label for="exact">At (s)</label>
+    <input required type="number" id="exact" step="any" inputmode="decimal">
+    <button type="submit">Go</button><button type="button" id="save">Save JSON</button>
+    <output id="source"></output>
+   </form>
    <div class="readout">
     <div><span>Position</span><b id="position"></b></div>
     <div><span>Velocity / limit</span><b id="v"></b></div>
     <div><span>Accel / limit</span><b id="a"></b></div>
     <div><span>Jerk / limit</span><b id="j"></b></div>
    </div>
+   <p id="peaks"></p>
   </section>
   <aside class="box">
    <div class="bar"><h2>Packet log</h2><span id="count"></span></div>
@@ -130,7 +143,7 @@ footer{margin:14px 1px 0;color:var(--sub);font-size:12px}
    </section>
   </aside>
  </div>
- <footer>Raw targets interpolate the latest accepted chunk on its original clock. Shading marks the terminal hold. The lower curves show signed fractions of each limit at the sampled times. Positions and errors use the input joint units. This replay describes commands only. It cannot establish physical stopping or collision clearance.</footer>
+ <footer>Raw targets interpolate the latest accepted chunk on its original clock. Shading marks the terminal hold. The chart uses sampled ticks. The cursor evaluates the active cubic at the selected time. Jerk at a knot is right-sided. Peak percentages combine all axes. Positions and errors use the input joint units. This replay describes commands only. It cannot establish physical stopping or collision clearance.</footer>
 </main>
 <script type="application/json" id="data">%%DATA%%</script>
 <script>
@@ -163,18 +176,21 @@ set('count',stats.packets+' decisions');
 $('timeline').max=last;
 data.axes.forEach((a,i)=>$('axis').add(new Option(a,i)));
 let tick=0, axis=0, active=-1, playing=false, epoch=0;
+let cursor=times[0],point;
+const byPacket=new Map(data.updates.map(e=>[e.packet,e]));
+set('peaks','Peak jerk · continuous '+(100*stats.continuous.peak_jerk_fraction).toFixed(2)+'% · at ticks '+(100*stats.peak_jerk_fraction).toFixed(2)+'%');
 const fraction=(i,k)=>data[['v','a','jerk'][k]][i][axis]/data.limits[k][axis];
 const btns=data.updates.map((e,i)=>{
  const b=document.createElement('button');b.className='event';
  for(const [el,cls,txt] of [['span','id','#'+String(e.packet).padStart(2,'0')],['b',e.accepted?'good':'bad',e.reason.replaceAll('_',' ')],['time','',sec(e.ready_at)]]){
   const node=document.createElement(el);node.className=cls;node.textContent=txt;b.append(node);
  }
- b.onclick=()=>{stop();seek(Math.ceil((e.ready_at-times[0])*stats.hz),i)};
+ b.onclick=()=>{stop();seekTime(e.ready_at,i);remember()};
  $('events').append(b);return b;
 });
 function inspect(i) {
  if(active>=0)btns[active].classList.remove('selected');active=i;
- if(i<0){set('decision','Initial hold');['obs','splice','hold','err','reason'].forEach(id=>set(id,'—'));return;}
+ if(i<0){set('decision','Initial hold');['obs','splice','hold','err','reason','endpoint'].forEach(id=>set(id,'—'));return;}
  const e=data.updates[i];btns[i].classList.add('selected');
  const list=$('events'), packet=btns[i].getBoundingClientRect(), bounds=list.getBoundingClientRect();
  if(packet.bottom>bounds.bottom) list.scrollTop+=packet.bottom-bounds.bottom;
@@ -235,7 +251,7 @@ function draw() {
  };
  curve(i=>y(data.raw[i][axis]),'#6b7f98',[5,3],1.65);
  curve(i=>y(data.q[i][axis]),'#1765c1',[],2.5);
- let x0=x(times[tick]);
+ let x0=x(cursor);
  for(let k=0;k<3;k++){
    const col=['#17746e','#7752b1','#996125'][k], mid=bottom+24+36*k;
    for(const dy of [-14,14])line(L,mid+dy,w-R,mid+dy,'#e7edf3');
@@ -244,29 +260,73 @@ function draw() {
    curve(i=>mid-13*fraction(i,k),col,[],1.45);
  }
  line(x0,top,x0,h-25,'#203d57',[],1.2);
- ctx.fillStyle='#1765c1';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x0,y(data.q[tick][axis]),5,0,2*Math.PI);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#1765c1';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x0,y(point.q[axis]),5,0,2*Math.PI);ctx.fill();ctx.stroke();
 }
-function seek(t,packet) {
- tick=Math.max(0,Math.min(last,Math.round(t)));$('timeline').value=tick;
- set('clock',sec(times[tick]));set('position',data.q[tick][axis].toFixed(4));
- ['v','a','j'].forEach((id,k)=>set(id,(100*fraction(tick,k)).toFixed(1)+'%'));
- if(packet===undefined){packet=-1;while(packet+1<data.updates.length&&data.updates[packet+1].ready_at<=times[tick])packet++}
+function sampleAt(t) {
+ let lo=0,hi=data.segments.length;
+ while(lo+1<hi){const m=(lo+hi)>>1;if(data.segments[m].time<=t)lo=m;else hi=m}
+ const part=data.segments[lo],dt=t-part.time;
+ const result={time:t,packet:part.packet,holding:part.holding,q:[],v:[],a:[],jerk:part.jerk};
+ for(let i=0;i<data.axes.length;i++){
+   const j=part.jerk[i],a=part.a[i],v=part.v[i];
+   result.q.push(part.q[i]+dt*(v+dt*(a/2+dt*j/6)));
+   result.v.push(v+dt*(a+dt*j/2));result.a.push(a+dt*j);
+ }
+ return result;
+}
+function seekTime(t,packet) {
+ if(!Number.isFinite(t))return;
+ cursor=Math.max(times[0],Math.min(times[last],t));
+ tick=Math.max(0,Math.min(last,Math.round((cursor-times[0])*stats.hz)));
+ $('timeline').value=tick;
+ point=sampleAt(cursor);
+ set('clock',sec(cursor));
+ $('exact').value=String(playing?Number(cursor.toPrecision(12)):cursor);
+ set('position',point.q[axis].toFixed(6));
+ ['v','a','j'].forEach((id,k)=>set(id,(100*point[['v','a','jerk'][k]][axis]/data.limits[k][axis]).toFixed(2)+'%'));
+ const event=byPacket.get(point.packet);
+ const phase=!event?'Initial hold':cursor<event.splice?'Prefix':point.holding?'Hold':'Tracking';
+ set('source',phase+(event?' · plan #'+event.packet:''));
+ if(packet===undefined){packet=-1;while(packet+1<data.updates.length&&data.updates[packet+1].ready_at<=cursor)packet++}
  inspect(packet);draw();
+}
+function seek(t){seekTime(times[Math.max(0,Math.min(last,Math.round(t)))])}
+function remember(){
+ if(!/^https?:$/.test(location.protocol))return;
+ try{history.replaceState(null,'','#at='+cursor+'&axis='+axis)}catch{}
 }
 function stop(){playing=false;set('play','▶ Play')}
 function frame(now) {
  if(!playing)return;
- seek((now-epoch)/1000*stats.hz);
- if(tick===last)stop();else requestAnimationFrame(frame);
+ seekTime(times[0]+(now-epoch)/1000);
+ if(cursor>=times[last]){stop();remember()}else requestAnimationFrame(frame);
 }
-$('play').onclick=()=>{if(playing){stop();return}
- if(tick===last)seek(0);playing=true;epoch=performance.now()-1000*tick/stats.hz;set('play','Ⅱ Pause');requestAnimationFrame(frame)};
+$('play').onclick=()=>{if(playing){stop();remember();return}
+ if(cursor>=times[last])seek(0);playing=true;epoch=performance.now()-1000*(cursor-times[0]);set('play','Ⅱ Pause');requestAnimationFrame(frame)};
 $('timeline').oninput=e=>{stop();seek(e.target.value)};
-$('axis').onchange=e=>{axis=Number(e.target.value);seek(tick,active)};
-canvas.onclick=e=>{stop();seek(last*(e.clientX-canvas.getBoundingClientRect().left-L)/(canvas.clientWidth-L-R))};
+$('timeline').onchange=remember;
+$('axis').onchange=e=>{axis=Number(e.target.value);seekTime(cursor,active);remember()};
+canvas.onclick=e=>{stop();seekTime(times[0]+(times[last]-times[0])*(e.clientX-canvas.getBoundingClientRect().left-L)/(canvas.clientWidth-L-R));remember()};
+$('exact').min=times[0];$('exact').max=times[last];
+$('exact').onfocus=stop;
+$('jump').onsubmit=e=>{e.preventDefault();stop();seekTime($('exact').valueAsNumber);remember()};
+$('save').onclick=()=>{
+ stop();
+ const body={axes:data.axes,sample:point};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(body,null,2)+'\n'],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='reference-'+cursor+'.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 new ResizeObserver(draw).observe(canvas);
-const inspectAt=Math.max(0,data.updates.findIndex(e=>e.reason==='late_commit'));
-seek(Math.ceil((data.updates[inspectAt].ready_at-times[0])*stats.hz),inspectAt);
+function restore(){
+ const params=new URLSearchParams(location.hash.slice(1)),a=Number(params.get('axis'));
+ if(Number.isInteger(a)&&a>=0&&a<data.axes.length){axis=a;$('axis').value=String(axis)}
+ const first=Math.max(0,data.updates.findIndex(e=>e.reason==='late_commit'));
+ const t=params.has('at')?Number(params.get('at')):NaN;
+ if(Number.isFinite(t)&&t>=times[0]&&t<=times[last])seekTime(t);
+ else seekTime(data.updates[first].ready_at,first);
+}
+window.addEventListener('hashchange',()=>{stop();restore()});restore();
 </script>
 </body>
 </html>

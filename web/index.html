@@ -80,6 +80,12 @@
               aria-label="Time in ticks"
             /><button id="end">Expiry</button>
           </div>
+          <form id="jump">
+            <label for="jumpTime">Nearest tick at 150 Hz</label>
+            <input id="jumpTime" type="number" min="0" max="1.4" step="any" inputmode="decimal" required />
+            <span>s</span><button type="submit">Go</button>
+            <a href="packets.html#at=0.539">Exact time in two-arm demo ↗</a>
+          </form>
           <div id="values"></div>
         </section>
         <section class="card controls">

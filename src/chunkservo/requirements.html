@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Chunkservo · Motion requirements</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+        --accent: #5ce4cd;
+        --hot: #ffb56b;
+        --fg: #f4f8ff;
+        --dim: #a6b9d7;
+        --stroke: #29405e;
+        --card: #101e35;
+        --deep: #0b1527;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--deep);
+        color: var(--fg);
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        max-width: 1100px;
+        margin: auto;
+        padding: 0 24px 36px;
+      }
+      nav,
+      .line,
+      .fields,
+      .key,
+      .inspect,
+      .inputs,
+      .callout,
+      .modes {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      nav,
+      .line,
+      .inspect,
+      .callout {
+        justify-content: space-between;
+      }
+      nav {
+        padding: 14px 0;
+        border-bottom: 1px solid var(--stroke);
+        margin-bottom: 20px;
+      }
+      nav b {
+        font-size: 19px;
+        letter-spacing: -0.6px;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 3px;
+      }
+      h1 {
+        font-size: clamp(25px, 3.2vw, 38px);
+        line-height: 1.1;
+        letter-spacing: -0.045em;
+        margin: 5px 0 8px;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+      }
+      small,
+      .dim,
+      .key,
+      footer,
+      label,
+      summary {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .box {
+        background: var(--card);
+        border: 1px solid var(--stroke);
+        border-radius: 14px;
+        padding: 18px;
+        margin-top: 14px;
+      }
+      .callout {
+        padding: 8px 0 4px;
+        gap: 12px;
+      }
+      .eyebrow {
+        color: var(--accent);
+        text-transform: uppercase;
+        font-weight: 650;
+        letter-spacing: 0.11em;
+        font-size: 12px;
+      }
+      #verdict {
+        max-width: 690px;
+      }
+      #ratio {
+        color: var(--hot);
+        font-size: 32px;
+        letter-spacing: -0.04em;
+        font-weight: 700;
+      }
+      #fitTime {
+        display: block;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--accent);
+      }
+      #value,
+      #verdict {
+        overflow-wrap: anywhere;
+      }
+      .callout > div:first-child {
+        flex: 1 1 640px;
+      }
+      .callout > div {
+        min-width: 0;
+      }
+      .fields {
+        justify-content: flex-end;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      select,
+      button,
+      input {
+        font: inherit;
+        accent-color: var(--accent);
+        color: inherit;
+      }
+      select,
+      button,
+      input[type="number"] {
+        max-width: 100%;
+        min-height: 36px;
+        background: var(--deep);
+        color: var(--fg);
+        border: 1px solid #435d7b;
+        border-radius: 8px;
+        padding: 7px 10px;
+      }
+      button,
+      select,
+      input[type="range"],
+      summary {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--accent);
+      }
+      button[aria-pressed="true"] {
+        color: #061829;
+        font-weight: 650;
+        background: var(--accent);
+        border-color: transparent;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #e8f7fa;
+        outline-offset: 2px;
+      }
+      select {
+        max-width: min(55vw, 260px);
+        font-weight: 600;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .metric {
+        background: #132641;
+        border: 1px solid var(--stroke);
+        border-radius: 12px;
+        padding: 12px 16px;
+        overflow-wrap: anywhere;
+      }
+      .metric b {
+        display: block;
+        font-size: 24px;
+        font-weight: 620;
+        letter-spacing: -0.025em;
+      }
+      .metric.highlight {
+        background: #133035;
+        border-color: #28645d;
+      }
+      .metric.highlight b {
+        color: var(--accent);
+      }
+      .metric.warn {
+        background: #31282a;
+        border-color: #76513d;
+      }
+      .metric.warn b {
+        color: var(--hot);
+      }
+      .modes {
+        gap: 5px;
+      }
+      .key {
+        gap: 16px;
+      }
+      .key i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 5px;
+      }
+      .chart {
+        position: relative;
+        margin-top: 10px;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 254px;
+        cursor: crosshair;
+        touch-action: pan-y;
+      }
+      #slider {
+        width: 100%;
+        margin: 0;
+        display: block;
+      }
+      .inputs {
+        justify-content: flex-start;
+      }
+      input[type="number"] {
+        width: 95px;
+      }
+      #row {
+        width: 78px;
+      }
+      #value {
+        color: var(--accent);
+        font-weight: 640;
+      }
+      #evidence {
+        font-family: ui-monospace, monospace;
+        overflow-wrap: anywhere;
+        margin: 10px 0;
+        color: #d9e7f7;
+        font-size: 14px;
+      }
+      .inspect {
+        border-top: 1px solid var(--stroke);
+        margin-top: 12px;
+        padding-top: 12px;
+      }
+      details {
+        margin: 12px 0 0;
+      }
+      summary {
+        font-weight: 650;
+      }
+      pre {
+        font-size: 13px;
+        max-height: 260px;
+        overflow: auto;
+        background: var(--deep);
+        padding: 12px;
+        border-radius: 8px;
+      }
+      footer {
+        line-height: 1.6;
+        margin-top: 16px;
+        max-width: 100ch;
+      }
+      footer p {
+        margin-top: 7px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 0 12px 28px;
+        }
+        nav {
+          gap: 4px;
+          margin-bottom: 12px;
+        }
+        nav b {
+          font-size: 17px;
+        }
+        .box {
+          padding: 12px;
+        }
+        .metrics {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px;
+        }
+        .metric {
+          padding: 9px;
+        }
+        .metric b {
+          font-size: 20px;
+        }
+        .callout {
+          gap: 7px;
+        }
+        #ratio {
+          font-size: 25px;
+        }
+        .inputs {
+          gap: 7px;
+        }
+        .key {
+          gap: 8px;
+        }
+        canvas {
+          height: 216px;
+        }
+        small,
+        .dim,
+        .key,
+        label {
+          font-size: 12px;
+        }
+        button,
+        select,
+        input[type="number"] {
+          font-size: 13px;
+          padding: 5px 8px;
+        }
+        .fields {
+          justify-content: flex-start;
+        }
+        .fields label {
+          flex-wrap: wrap;
+        }
+        #evidence {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <b>Chunkservo <span style="color: var(--accent)">∿</span></b
+        ><span class="dim" id="meta"></span>
+      </nav>
+      <div class="callout">
+        <div>
+          <p class="eyebrow">Motion requirements</p>
+          <h1 id="headline">What do these targets require?</h1>
+          <p id="verdict" class="dim"></p>
+        </div>
+        <div><b id="ratio"></b><span id="fitTime" hidden></span></div>
+      </div>
+      <section class="box">
+        <div class="line">
+          <h2>Inspect the evidence</h2>
+          <div class="fields">
+            <label
+              >Axis
+              <select id="axis"></select
+            ></label>
+            <label
+              >Quantity
+              <select id="quantity"></select
+            ></label>
+            <button id="limiting">Strongest constraint</button>
+          </div>
+        </div>
+        <div class="metrics" id="cards"></div>
+        <p id="evidence"></p>
+        <div class="line">
+          <div class="key">
+            <span><i style="background: #8cc2ff"></i>Target</span
+            ><span><i style="background: #33526a"></i>Error band</span
+            ><span><i style="background: #ffb56b"></i>Supporting rows</span>
+            <span id="curveKey" hidden
+              ><i style="background: #5ce4cd"></i>Checked cubic</span
+            >
+          </div>
+          <div class="modes">
+            <button id="focus">Zoom to evidence</button
+            ><button id="all">Full episode</button>
+          </div>
+        </div>
+        <div class="chart">
+          <canvas
+            id="plot"
+            role="img"
+            aria-label="Target positions over time. The orange dots mark the rows supporting the selected lower bound."
+          ></canvas>
+        </div>
+        <input
+          id="slider"
+          type="range"
+          min="0"
+          step="1"
+          aria-label="Inspect a target row"
+        />
+        <div class="inspect">
+          <div class="inputs">
+            <label>Row <input id="row" type="number" min="0" step="1" /></label>
+            <label
+              >Seconds <input id="seconds" type="number" step="any"
+            /></label>
+            <button id="next">Next support</button>
+            <button
+              id="permalink"
+              title="Set the URL to this row and constraint"
+            >
+              Link to row
+            </button>
+          </div>
+          <p id="value"></p>
+        </div>
+        <p class="dim" style="margin-top: 10px">
+          Seconds from the first target. Select a time to inspect the nearest
+          logged row. Blue lines connect samples for display. Position error is
+          constrained at the rows only.
+          <span id="curveNote" hidden
+            >The cubic is aligned by row on the original clock. Its checked time
+            is shown next to the fitted value.</span
+          >
+        </p>
+        <details>
+          <summary>Show the calculation inputs</summary>
+          <pre id="proof"></pre>
+        </details>
+      </section>
+      <section class="box" id="scaling">
+        <div class="line">
+          <h2>Try a uniform time change</h2>
+          <label
+            >Time factor
+            <input id="scale" type="number" min="0" step="any" value="1"
+          /></label>
+        </div>
+        <p id="try"></p>
+        <p class="dim" style="margin-top: 6px">
+          This check uses every axis and the original limits. It changes all
+          interval lengths by the same factor, keeping target positions and
+          error bands fixed. Endpoint velocity and acceleration are free.
+        </p>
+      </section>
+      <footer>
+        <p>
+          Lower bounds can rule out timings. A checked curve, when supplied,
+          meets the stated derivative limits and sample tolerances only. No
+          conclusion about collisions, task success or hardware safety. Position
+          units are those of the input. Derivatives use seconds. Displayed
+          numbers are rounded.
+        </p>
+        <p id="origin">
+          Private offline report. Includes all supplied positions, axis names
+          and times.
+        </p>
+      </footer>
+    </main>
+    <script type="application/json" id="data">
+      <!--PAYLOAD-->
+    </script>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id),
+        txt = (id, x) => ($(id).textContent = x);
+      const {
+        report: r,
+        times: t,
+        positions: y,
+        fit,
+      } = JSON.parse($("data").textContent);
+      const duration = t.at(-1),
+        n = t.length;
+      const label = {
+        velocity: "Speed",
+        acceleration: "Acceleration",
+        jerk: "Jerk",
+        error: "Position error",
+      };
+      const fmt = (x) => Number(x.toPrecision(7)).toString();
+      const units = {
+        velocity: "units/s",
+        acceleration: "units/s²",
+        jerk: "units/s³",
+        error: "units",
+      };
+      let axis,
+        k,
+        selected = [],
+        support = new Set(),
+        cursor = 0,
+        lo = 0,
+        hi = n - 1,
+        zoom = true;
+      const limit = r.time_scale;
+      const keys = Object.keys(label).filter((q) =>
+        q === "error" ? r.tracking_error : r[q],
+      );
+      const cap = (q) =>
+        q === "error" ? r.tolerance[axis] : r.caps?.[axis][keys.indexOf(q)];
+      r.axes.forEach((name, i) => $("axis").add(new Option(name, String(i))));
+      keys.forEach((q) => $("quantity").add(new Option(label[q], q)));
+      txt(
+        "meta",
+        n +
+          " targets · " +
+          r.axes.length +
+          " " +
+          (r.axes.length === 1 ? "axis" : "axes") +
+          " · " +
+          fmt(duration) +
+          " s",
+      );
+      $("row").max = n - 1;
+      if (r.source?.kind === "lerobot" || r.source?.first_row) {
+        const prefix =
+          r.source.kind === "lerobot"
+            ? "Episode " + r.source.episode + " · "
+            : "";
+        txt(
+          "meta",
+          prefix +
+            "Rows " +
+            r.source.first_row +
+            "–" +
+            r.source.last_row +
+            " · " +
+            $("meta").textContent,
+        );
+      }
+      if (fit) {
+        $("curveKey").hidden =
+          $("curveNote").hidden =
+          $("fitTime").hidden =
+            false;
+        txt("fitTime", "Cubic at " + fmt(r.curve.time_scale) + "×");
+      }
+      if (limit) {
+        const name = r.axes[limit.axis];
+        txt(
+          "headline",
+          limit.conflict
+            ? "These targets need more time."
+            : fit && r.curve.time_scale <= 1
+              ? "A cubic fits the requested timing."
+              : "No conflict proved by these bounds.",
+        );
+        txt(
+          "verdict",
+          "The strongest bound comes from " +
+            name +
+            " (" +
+            label[limit.quantity].toLowerCase() +
+            "). Uniform scaling requires at least " +
+            fmt(limit.minimum_duration) +
+            " s for the " +
+            fmt(duration) +
+            " s sequence." +
+            (fit
+              ? " A checked cubic achieves " +
+                fmt(r.curve.duration) +
+                " s with free endpoint derivatives."
+              : ""),
+        );
+        txt("ratio", "≥ " + fmt(limit.minimum) + "×");
+      } else {
+        txt(
+          "verdict",
+          "Lower bounds from your timestamped positions. Supply --limits to check a reference budget.",
+        );
+        $("ratio").hidden = $("scaling").hidden = $("limiting").hidden = true;
+      }
+      function card(title, value, note, kind = "") {
+        const box = document.createElement("div");
+        box.className = "metric " + kind;
+        for (const [tag, content] of [
+          ["small", title],
+          ["b", value],
+          ["small", note],
+        ]) {
+          const e = document.createElement(tag);
+          e.textContent = content;
+          box.append(e);
+        }
+        $("cards").append(box);
+      }
+      function choose() {
+        axis = +$("axis").value;
+        k = $("quantity").value;
+        const a = r[k]?.[axis],
+          b = k === "error" ? r.tracking_error[axis] : r.refined?.[k]?.[axis];
+        const chosen = b && (!a || b.minimum > a.minimum) ? b : a;
+        const bound = cap(k);
+        $("cards").replaceChildren();
+        if (a)
+          card(
+            "Separate windows",
+            fmt(a.minimum),
+            units[k],
+            chosen === a ? "highlight" : "",
+          );
+        if (b)
+          card(
+            k === "error" ? "Required error" : "Shared positions",
+            fmt(b.minimum),
+            units[k],
+            chosen === b ? "highlight" : "",
+          );
+        if (bound !== undefined)
+          card(
+            k === "error" ? "Allowed error" : "Supplied cap",
+            fmt(bound),
+            units[k],
+            chosen.minimum > bound ? "warn" : "",
+          );
+        if (k !== "error")
+          card("Allowed error", "±" + fmt(r.tolerance[axis]), "position units");
+        if (chosen.time_scale !== undefined)
+          card(
+            "Time factor floor",
+            fmt(chosen.time_scale) + "×",
+            "selected constraint",
+          );
+        selected =
+          chosen.rows ??
+          Array.from(
+            { length: keys.indexOf(k) + 2 },
+            (_, i) => chosen.first_row + i * chosen.stride,
+          );
+        support = new Set(selected);
+        const s = selected,
+          count = s.length;
+        txt(
+          "evidence",
+          count
+            ? "Rows " +
+                s.slice(0, 10).join(", ") +
+                (count > 10 ? " … (" + count + " rows)" : "") +
+                " · " +
+                fmt(t[s[0]]) +
+                " to " +
+                fmt(t[s.at(-1)]) +
+                " s"
+            : "No positive bound from this search.",
+        );
+        txt(
+          "proof",
+          JSON.stringify(
+            {
+              axis: r.axes[axis],
+              index: axis,
+              quantity: k,
+              cap: bound,
+              tolerance: r.tolerance[axis],
+              period: r.period,
+              origin: r.time_origin,
+              terms_format: "order, starting node, signed weight",
+              selected: chosen,
+            },
+            null,
+            2,
+          ),
+        );
+        $("next").disabled = $("focus").disabled = !count;
+        cursor = count ? s[Math.floor(count / 2)] : 0;
+        setZoom(count > 0);
+      }
+      function setZoom(value) {
+        zoom = value && selected.length > 0;
+        lo = zoom ? Math.max(0, selected[0] - 4) : 0;
+        hi = zoom ? Math.min(n - 1, selected.at(-1) + 4) : n - 1;
+        if (cursor < lo || cursor > hi) cursor = selected[0];
+        $("focus").setAttribute("aria-pressed", String(zoom));
+        $("all").setAttribute("aria-pressed", String(!zoom));
+        $("slider").min = lo;
+        $("slider").max = hi;
+        move(cursor);
+      }
+      function nearest(sec) {
+        let a = 0,
+          b = n - 1;
+        while (a + 1 < b) {
+          const mid = (a + b) >> 1;
+          if (t[mid] <= sec) a = mid;
+          else b = mid;
+        }
+        return Math.abs(t[a] - sec) <= Math.abs(t[b] - sec) ? a : b;
+      }
+      function move(i) {
+        if (Number.isInteger(i) && i >= 0 && i < n) cursor = i;
+        if (cursor < lo || cursor > hi) {
+          setZoom(false);
+          return;
+        }
+        $("row").value = $("slider").value = cursor;
+        $("seconds").value = fmt(t[cursor]);
+        txt(
+          "value",
+          r.axes[axis] +
+            " = " +
+            fmt(y[axis][cursor]) +
+            (r.source?.first_row
+              ? " · source row " + (r.source.first_row + cursor)
+              : "") +
+            (fit
+              ? " · cubic " +
+                fmt(fit.q[axis][cursor]) +
+                " at " +
+                fmt(t[cursor] * r.curve.time_scale) +
+                " s"
+              : "") +
+            (support.has(cursor) ? " · support" : ""),
+        );
+        draw();
+      }
+      function draw() {
+        const canvas = $("plot"),
+          dpr = window.devicePixelRatio || 1;
+        const W = canvas.clientWidth,
+          H = canvas.clientHeight;
+        canvas.width = Math.round(dpr * W);
+        canvas.height = Math.round(dpr * H);
+        const c = canvas.getContext("2d");
+        c.scale(dpr, dpr);
+        const pad = 70,
+          edge = W - 17,
+          top = 12,
+          base = H - 28;
+        const q = y[axis],
+          eps = r.tolerance[axis];
+        const handles = (i) => {
+          const h = (t[i + 1] - t[i]) / 3;
+          return [
+            fit.q[axis][i] + h * fit.v[axis][i],
+            fit.q[axis][i + 1] - h * fit.v[axis][i + 1],
+          ];
+        };
+        let a = Infinity,
+          b = -Infinity;
+        for (let i = lo; i <= hi; i++) {
+          a = Math.min(a, q[i] - eps);
+          b = Math.max(b, q[i] + eps);
+          if (fit && i < hi) {
+            const [u, v] = handles(i);
+            a = Math.min(a, u, v);
+            b = Math.max(b, u, v);
+          }
+        }
+        const margin = (b - a) * 0.1 || Math.max(0.01, Math.abs(a) * 0.05);
+        a -= margin;
+        b += margin;
+        const X = (i) =>
+          pad + ((t[i] - t[lo]) / (t[hi] - t[lo])) * (edge - pad);
+        const Y = (v) => top + ((b - v) / (b - a)) * (base - top);
+        c.font = "11px ui-monospace,monospace";
+        c.textBaseline = "middle";
+        c.textAlign = "right";
+        for (let j = 0; j <= 4; j++) {
+          const v = a + ((b - a) * j) / 4,
+            py = Y(v);
+          c.strokeStyle = "#263d57";
+          c.beginPath();
+          c.moveTo(pad, py);
+          c.lineTo(edge, py);
+          c.stroke();
+          c.fillStyle = "#aec1dd";
+          c.fillText(Number(v.toPrecision(4)).toString(), pad - 8, py, 60);
+        }
+        const ticks = W < 560 ? 2 : 5;
+        for (let j = 0; j <= ticks; j++) {
+          c.textAlign = j === 0 ? "left" : j === ticks ? "right" : "center";
+          c.fillText(
+            fmt(t[lo] + (j * (t[hi] - t[lo])) / ticks) + " s",
+            pad + (j * (edge - pad)) / ticks,
+            H - 10,
+          );
+        }
+        c.fillStyle = "#36597688";
+        c.beginPath();
+        for (let i = lo; i <= hi; i++) c.lineTo(X(i), Y(q[i] + eps));
+        for (let i = hi; i >= lo; i--) c.lineTo(X(i), Y(q[i] - eps));
+        c.closePath();
+        c.fill();
+        c.strokeStyle = "#8cc2ff";
+        c.lineWidth = 1.8;
+        c.beginPath();
+        for (let i = lo; i <= hi; i++) c.lineTo(X(i), Y(q[i]));
+        c.stroke();
+        c.strokeStyle = "#5ce4cd";
+        if (fit) {
+          c.lineWidth = 2.2;
+          c.beginPath();
+          c.moveTo(X(lo), Y(fit.q[axis][lo]));
+          for (let i = lo; i < hi; i++) {
+            const [u, v] = handles(i),
+              d = (X(i + 1) - X(i)) / 3;
+            c.bezierCurveTo(
+              X(i) + d,
+              Y(u),
+              X(i + 1) - d,
+              Y(v),
+              X(i + 1),
+              Y(fit.q[axis][i + 1]),
+            );
+          }
+          c.stroke();
+        }
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(X(cursor), top);
+        c.lineTo(X(cursor), base);
+        c.stroke();
+        for (let i = lo; i <= hi; i++) {
+          if (hi - lo > 130 && !support.has(i) && i !== cursor) continue;
+          c.fillStyle = support.has(i) ? "#ffb56b" : "#8cc2ff";
+          c.beginPath();
+          c.arc(X(i), Y(q[i]), support.has(i) ? 4.4 : 2.8, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.beginPath();
+        c.lineWidth = 2;
+        c.arc(X(cursor), Y(q[cursor]), 7, 0, Math.PI * 2);
+        c.stroke();
+      }
+      $("plot").onpointerdown = (e) => {
+        const rect = $("plot").getBoundingClientRect();
+        const x = Math.max(
+          0,
+          Math.min(1, (e.clientX - rect.left - 70) / (rect.width - 87)),
+        );
+        move(nearest(t[lo] + x * (t[hi] - t[lo])));
+      };
+      $("next").onclick = () =>
+        move(selected.find((i) => i > cursor) ?? selected[0]);
+      $("focus").onclick = () => setZoom(true);
+      $("all").onclick = () => setZoom(false);
+      $("slider").oninput = (e) => move(e.target.valueAsNumber);
+      for (const id of ["row", "seconds"]) {
+        const act = () => {
+          const v = $(id).valueAsNumber;
+          move(id === "row" ? v : Number.isFinite(v) ? nearest(v) : cursor);
+        };
+        $(id).onchange = act;
+        $(id).onkeydown = (e) => {
+          if (e.key === "Enter") act();
+        };
+      }
+      function strongest() {
+        $("axis").value = String(limit?.axis ?? 0);
+        $("quantity").value = limit?.quantity ?? keys[0];
+        choose();
+      }
+      function preview() {
+        if (!limit) return;
+        const value = $("scale").valueAsNumber;
+        if (!(value > 0 && Number.isFinite(value * duration)))
+          return txt("try", "Enter a positive time factor.");
+        txt(
+          "try",
+          fmt(duration * value) +
+            " s · " +
+            (value < limit.minimum ||
+            (value === limit.minimum && limit.strict_lower)
+              ? "Below the necessary bound."
+              : fit && value >= r.curve.time_scale
+                ? "The checked cubic meets the given derivative limits and sample tolerances at this duration."
+                : "Inconclusive. This bound does not rule out the new clock."),
+        );
+      }
+      $("scale").oninput = preview;
+      $("axis").onchange = $("quantity").onchange = choose;
+      $("limiting").onclick = strongest;
+      window.addEventListener("resize", draw);
+      strongest();
+      function restore() {
+        const state = new URLSearchParams(location.hash.slice(1));
+        const ax = state.get("axis"),
+          quantity = state.get("quantity"),
+          seconds = state.get("at");
+        if (
+          ax !== null &&
+          Number.isInteger(+ax) &&
+          +ax >= 0 &&
+          +ax < r.axes.length
+        )
+          $("axis").value = String(+ax);
+        if (keys.includes(quantity)) $("quantity").value = quantity;
+        if (ax !== null || quantity !== null) choose();
+        if (seconds !== null && seconds.trim() && Number.isFinite(+seconds))
+          move(nearest(+seconds));
+      }
+      window.addEventListener("hashchange", restore);
+      $("permalink").onclick = () => {
+        location.hash = new URLSearchParams({
+          at: String(t[cursor]),
+          axis: String(axis),
+          quantity: k,
+        }).toString();
+      };
+      restore();
+      preview();
+    </script>
+  </body>
+</html>

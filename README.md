@@ -1,10 +1,61 @@
 # Chunkservo
 
-**Turn delayed action chunks into smooth joint references that come to rest on time.** Pass an array of absolute joint positions, the original observation time and the action period. Choose software limits for speed, acceleration and jerk. No URDF, motor model, GPU or ROS installation is required.
+**Can a smooth trajectory follow your policy's targets on time?** Give Chunkservo a joint-position CSV or a local LeRobot episode. Find the rows that force a large speed, acceleration or jerk. With software limits, get a lower bound on the duration and an explicit curve you can check independently.
 
-[**Try an inference outage**](https://sige0002.github.io/chunkservo/) · [See a deadline miss](https://sige0002.github.io/chunkservo/?case=reach&delay=200) · [Compare 330 episodes](docs/multi-robot.md) · [日本語](docs/ja.md)
+[**Inspect a real OpenArm target**](https://sige0002.github.io/chunkservo/requirements.html#at=4.8&axis=0&quantity=jerk) · [Delay replay](https://sige0002.github.io/chunkservo/delay.html) · [Outage simulator](https://sige0002.github.io/chunkservo/) · [日本語](docs/ja.md)
 
-Change the delay, policy rate and motion in the browser. Compare position, velocity and jerk, then export the reference traces. Each of the [42 synthetic scenarios](web/generate.py) uses the actual Python solvers. At 200 ms of delay on the fast reach, target mode stops 9.16° short. The Ruckig backup is closer to the goal and still moving at the deadline.
+An OpenArm action trace takes **9.86 seconds** on its original clock. Allowing ±0.01 at each sample, the targets still need **at least 19.8861 s** under the example caps. A checked cubic works at **21.1941 s**. The shortest possible duration is somewhere between those values. The result is for one logged action coordinate, uniform time scaling and free endpoint derivatives.
+
+[![Rows 237 to 243 of the OpenArm episode. Jerks forced by shared position constraints exceed the example limit.](docs/requirements.png)](https://sige0002.github.io/chunkservo/requirements.html#at=4.8)
+
+## Reproduce it in a minute
+
+```sh
+python -m pip install 'chunkservo[analysis] @ git+https://github.com/sige0002/chunkservo'
+curl -fsSL https://raw.githubusercontent.com/sige0002/chunkservo/main/examples/openarm126/targets.csv -o targets.csv
+chunkservo requirements targets.csv --limits 2 12 160 --tolerance .01 --bracket --substeps 4 --report motion.html
+chunkservo verify motion.html --against targets.csv --at 10.32
+```
+
+Open `motion.html` to inspect any row. `verify` checks the embedded evidence against the source without running a solver. `--at` samples the checked cubic at a time in **scaled seconds**, including between rows. The HTML contains the selected positions. [Input and source license](examples/openarm126/NOTICE.md) · [Download the report](https://raw.githubusercontent.com/sige0002/chunkservo/main/docs/requirements.html)
+
+## What do I need?
+
+| Starting point | Try |
+| --- | --- |
+| Positions and time, no motor parameters | `chunkservo requirements actions.csv --tolerance .01` |
+| A specific part of an episode | `chunkservo requirements actions.csv --axis wrist --from 4.74 --to 4.86 --tolerance .01 --refine` |
+| Local LeRobot v3 data | Install `[analysis,tables]`, then `chunkservo requirements ./my_dataset --episode 126 --axis right_joint4 --tolerance .01 --refine` |
+| A budget to enforce in a test | Add `--limits 2 12 160 --strict` to exit with code 3 on a proved conflict. A zero status can be inconclusive. |
+| Late policy predictions | `chunkservo compare --demo --arrival-ms 100 --out later` |
+
+CSV columns are `time,wrist,elbow` or any unique joint names following `time` in seconds. Use absolute, unwrapped positions. Exclude grippers and discrete channels. The offline check assumes a tolerance at each timestamp. It does not check collisions, torque, actuator tracking, task success or the ability to stop at an endpoint. [Derivation, limits and Python API](docs/requirements.md)
+
+## When does the extra analysis help?
+
+On **508 episodes** with illustrative caps, unequal finite differences found 299 conflicts. Shared position constraints proved **308**. For the remaining **200** episodes a verified cubic met the original clock. A per-axis search over smoothing windows and two endpoint conventions reached 88. A matched [Drake optimization](docs/extra-tables.md#comparison-with-drake) reached the **same 200**. You can use Drake for custom constraints. Chunkservo packages a two-sided time estimate, the conflicting rows, a portable verifier and between-sample queries in a single workflow. It can take seconds per episode. [All outcomes, stronger controls and runtimes](docs/extra-tables.md)
+
+## Separate inference delay from publication delay
+
+In [the interactive replay](https://sige0002.github.io/chunkservo/delay.html), adding 100 ms before the planner receives each packet cuts accepted updates from **11 to 7**, even though all 14 have targets left. At 1.3 s one reference follows packet 5 while the other holds packet 4's final position. [Download the offline ZIP](https://github.com/sige0002/chunkservo/raw/main/docs/delay-demo.zip).
+
+```sh
+chunkservo compare trace.json --arrival-ms 25 --out receive
+chunkservo compare trace.json --publish-ms 25 --out publish
+chunkservo compare trace.json --packet 5 --arrival-ms 25 --at 3.05
+```
+
+In a [recording of trained ACT predictions](benchmarks/act-packets.json), both 25 ms shifts produced identical outputs on all 475 ticks of LeRobot's replacement queue with timestamp skipping. Our planner accepted 1 versus 5 of the same 16 packets. A late arrival moves the planned handoff. A late publication can miss it entirely. [Inspect the clocks, reasons and unavoidable tracking errors](docs/compare.md).
+
+**Check task outcomes too.** On an ALOHA cube-transfer simulation with 100 ms of delay, the spline reduced the largest one-tick command change in all 20 paired runs. Task success was 7/20 versus 6/20 for the queue. At zero delay the queue won 8/20 versus 4/20. [Reproduce the comparison and see the sensitivity to policy cadence and task timeout](docs/latency.md).
+
+With separate seeds and the same 100 ms delay, [Ruckig and Chunkservo](benchmarks/controls/README.md) each succeeded 4/20 times at six seconds with 25-tick replanning, and 11/20 with 90-tick replanning. Ruckig had smaller median peak command steps. The 500 simulator rollouts, including repeated seeds and deadlines, show no general task-success advantage.
+
+## Generate a bounded reference
+
+Pass an array of absolute joint positions, the original observation time and the action period. Choose software limits for speed, acceleration and jerk. No GPU or ROS installation is required.
+
+Change the delay, policy rate and motion in the [browser comparison](https://sige0002.github.io/chunkservo/?case=reach&delay=200). Each of the [42 synthetic scenarios](web/generate.py) uses the actual Python solvers. At 200 ms of delay on the fast reach, target mode stops 9.16° short. The Ruckig backup is closer to the goal and still moving at the deadline.
 
 Run a two-joint example that includes a delayed solve, an out-of-order packet and an inference outage.
 
@@ -78,10 +129,6 @@ Chunkservo keeps the original clock, skips elapsed rows and fits a cubic spline 
 Use it after an ACT, diffusion or VLA policy returns **absolute joint positions**. Convert deltas or normalized actions first. Keep discrete gripper commands separate. Your controller still owns actual tracking, collision checks and hardware protection.
 
 ## Try your own array
-
-```sh
-python -m pip install git+https://github.com/sige0002/chunkservo
-```
 
 ```python
 import numpy as np

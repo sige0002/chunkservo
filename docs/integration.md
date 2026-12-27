@@ -161,6 +161,8 @@ The caller owns buffer lifetimes and synchronization. Prepare a separate buffer,
 
 ## Replay a trace
 
+To inspect raw position demands first, use [motion requirements](requirements.md). To compare two schedules for the same trace, see [delay comparison](compare.md).
+
 ```sh
 chunkservo demo --out example
 chunkservo replay example/trace.json --out audit --strict

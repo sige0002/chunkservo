@@ -149,7 +149,20 @@ def _simulate(config: dict):
         updates.append(record)
         if update.accepted:
             history.append((t, planner.plan, i))
-    return initial, history, updates, axes, hz, limits, chunks
+    return initial, history, updates, axes, hz, limits, chunks, planner._age
+
+
+def _window_times(start, stop, step, width):
+    start, stop, step = (
+        _scalar(v, k) for v, k in ((start, "start"), (stop, "stop"), (step, "step"))
+    )
+    if stop < start or step <= 0 or step <= max(math.ulp(start), math.ulp(stop)):
+        raise ValueError("require stop >= start and a positive, representable step")
+    size = (stop - start) / step
+    if not math.isfinite(size) or (size + 1) * width > 1_000_000:
+        raise ValueError("too many samples, shorten the window or increase the step")
+    n = math.floor(size + min(1e-8, 4 * math.ulp(size)))
+    return (min(stop, start + i * step) for i in range(n + 1))
 
 
 class Timeline:
@@ -160,7 +173,7 @@ class Timeline:
     """
 
     def __init__(self, config: dict):
-        initial, history, updates, axes, hz, limits, chunks = _simulate(config)
+        initial, history, updates, axes, hz, limits, chunks, self.max_age = _simulate(config)
         self.axes = list(axes)
         self.hz = hz
         self.start = initial.start
@@ -233,16 +246,7 @@ class Timeline:
 
     def window(self, start: float, stop: float, step: float) -> list[dict]:
         """Regular samples in [start, stop], including stop if on the grid."""
-        start, stop, step = (
-            _scalar(v, k) for v, k in ((start, "start"), (stop, "stop"), (step, "step"))
-        )
-        if stop < start or step <= 0 or step <= max(math.ulp(start), math.ulp(stop)):
-            raise ValueError("require stop >= start and a positive, representable step")
-        size = (stop - start) / step
-        if not math.isfinite(size) or (size + 1) * len(self.axes) > 1_000_000:
-            raise ValueError("too many samples, shorten the window or increase the step")
-        n = math.floor(size + min(1e-8, 4 * math.ulp(size)))
-        return [self.at(min(stop, start + i * step)) for i in range(n + 1)]
+        return [self.at(t) for t in _window_times(start, stop, step, len(self.axes))]
 
     def _segments(self):
         """Partition at accepted publications and active knots only."""
@@ -343,7 +347,12 @@ def replay(config: dict) -> dict:
 
 
 def _json(value: object) -> str:
-    return json.dumps(value, allow_nan=False, indent=2) + "\n"
+    def convert(x):
+        if isinstance(x, (np.ndarray, np.generic)):
+            return x.tolist()
+        raise TypeError(f"unsupported trace value {type(x).__name__}")
+
+    return json.dumps(value, allow_nan=False, indent=2, default=convert) + "\n"
 
 
 def write_report(report: dict, path: Path, *, source: dict | None = None) -> None:

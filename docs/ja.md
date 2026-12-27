@@ -1,6 +1,62 @@
-# Chunkservo はどのロボットに使えるか
+# Chunkservo で時刻付きの関節指令を検査する
 
-[推論遅延を変えて試す](https://sige0002.github.io/chunkservo/)　[間に合わない場合](https://sige0002.github.io/chunkservo/?case=reach&delay=200)　[実装例](integration.md)
+[OpenArmの実データを開く](https://sige0002.github.io/chunkservo/requirements.html#at=4.8)　[通信と公開の遅延を比較する](https://sige0002.github.io/chunkservo/delay.html)　[次の予測が届かない例](https://sige0002.github.io/chunkservo/)　[実装例](integration.md)
+
+OpenArmの9.86秒分の目標をそのまま実行できるか。公開データの試行126で、右腕の1関節に例として速度2、加速度12、ジャーク160、位置誤差±0.01という条件を置きました。すべての時刻間隔を同じ倍率で伸ばす場合、**19.8861秒未満では不可能**で、**21.1941秒なら条件を満たす曲線**を作れました。その間の最短時間は未確定です。
+
+4.74〜4.86秒の7行だけで、全体と同じ必要倍率を説明できます。各区間で許容誤差を別々に使うと、等間隔の差分から出るジャークの下限は135.19です。同じ行を使う複数の区間に共通の位置を要求すると、下限は1,312.61まで上がります。[手計算と条件](requirements.md#what-seven-rows-tell-us)
+
+## 手元で試す
+
+```sh
+python -m pip install 'chunkservo[analysis,tables] @ git+https://github.com/sige0002/chunkservo'
+curl -fsSL https://raw.githubusercontent.com/sige0002/chunkservo/main/examples/openarm126/targets.csv -o targets.csv
+chunkservo requirements targets.csv --tolerance .01 --limits 2 12 160 --substeps 4 --bracket --report motion.html
+chunkservo verify motion.html --against targets.csv --at 10.32
+```
+
+`motion.html` は単体で開けます。画面の秒数は元の指令に対応し、各行に曲線上の時刻も表示します。`verify` はHTMLを実行せず、記録された係数と曲線を再計算します。`--against` で元データとの一致を確認できます。`--at` は**生成した曲線の開始からの秒数**です。複数回指定でき、行間でも全軸の位置・速度・加速度・ジャークを取り出せます。選択した入力の値はHTMLにも含まれます。外部に共有する場合はデータの扱いにご注意ください。
+
+## モーターの内部定数が分からないとき
+
+`time,wrist,elbow` のように列名を付けたCSVを用意します。先頭列は秒、残りは各関節の絶対位置です。角度の折り返しを直し、開閉のような離散指令を外します。20 msで0.10 rad動かす指令で両端に±0.01 radの誤差を認めても、どこかで4 rad/s以上の速度が必要です。このような下限を出すだけなら、実機の上限値は不要です。
+
+```sh
+chunkservo requirements targets.csv --tolerance 0.01
+chunkservo requirements targets.csv --from 4.74 --to 4.86 --axis right_joint4 --tolerance .01 --refine
+chunkservo requirements ./my_lerobot_dataset --episode 126 --axis right_joint4 --from 4.74 --to 4.86 --tolerance .01 --refine
+```
+
+LeRobot v3ではローカルのデータセットルートと、`action` 内の絶対位置の軸名を指定します。`--axis` は複数回使えます。時間範囲は元の試行先頭からの秒数で両端を含みます。指定範囲内では行番号と時刻を0から数え直します。範囲外の動作は拘束しません。フレーム番号、時刻、メタデータの整合を確認し、公称FPSを使います。不等間隔の入力にはCSVを使ってください。
+
+- `--limits V A J` で指令の上限を与えると、どれだけの追従誤差が避けられないかを調べます。`--strict` を加えると矛盾が証明できた場合は終了コード3です。終了コード0でも実現可能性が未確定の場合があります。
+- `--bracket` は正の許容誤差と上限があるとき、実際に3次曲線を作り、区間内部の極値を含めて検算します。下限と上限は入力を倍精度数として解釈した結果です。単位換算や計測誤差を考慮してください。
+- 端点の速度・加速度は自由で、位置誤差を保証するのは指定された各時刻です。途中の衝突、停止できるかどうか、トルク、実機の追従性能、作業成功率は検証していません。
+
+## 競合と比べてどこに価値があるか
+
+5種類の公開データ508試行で、仮の上限と許容誤差を固定しました。隣接差分で213件、不等間隔の3点・4点を含む簡易計算で299件、詳細な検査で308件の矛盾を確認しました。残る200件には元の時間で条件を満たす曲線を構成できました。軸ごとに平滑化幅と端点条件を選んだ比較法では88件、同条件で最適化した**Drakeも200件**です。詳細検査は1試行に秒単位かかることがあり、オフライン向きです。
+
+Drakeで独自の制約を組みたい場合はそちらが適しています。Chunkservoは、指定時間で通らない理由、どの行を見ればよいか、どれだけ時間を延ばせば通せるかを同時に調べ、別環境で最適化なしに検算できる形で渡したいときに使えます。[比較条件・敗例・計算時間](extra-tables.md)
+
+## 同じ 25 ms でもどこで遅れたか
+
+[遅延比較デモ ZIP](https://github.com/sige0002/chunkservo/raw/main/docs/delay-demo.zip) を展開し、`report.html` を開きます。指定した時刻の全軸指令を保存できます。自分の記録には [JSON の形式](integration.md#replay-a-trace)を使います。
+
+```sh
+chunkservo compare --demo --arrival-ms 100 --out later
+chunkservo compare benchmarks/act-packets.json --arrival-ms 25 --out receive
+chunkservo compare benchmarks/act-packets.json --publish-ms 25 --out dispatch
+chunkservo compare benchmarks/act-packets.json --packet 5 --arrival-ms 25 --at 3.05
+```
+
+- `--arrival-ms` は受信から公開までの所要時間を保ったまま、受信と公開を遅らせます。
+- `--publish-ms` は受信後の処理だけを延ばします。
+- `--packet` は入力順に 0 から数えたパケット番号です。指定を省くと全件を変更します。
+
+学習済み ACT に ALOHA の録画を入力し、CPU での推論と計画の時間を測りました。どちらに 25 ms 足しても公開時刻は同じです。経過行を読み飛ばす設定の LeRobot キューの出力は全475時点で一致しました。Chunkservo は受信時刻で接続候補を決めるため、採用は元の 12/16 件から受信遅延で 1/16 件、公開遅延で 5/16 件に変わりました。許容する観測の古さを変えると結果は逆転します。
+
+`Save point JSON` で変更前後の位置・速度・加速度・ジャークを取得できます。`packets.json` には、接続時の状態と指定上限を保つ限り避けられない位置誤差の下限も記録します。[時刻の意味と計算方法](compare.md)
 
 ## 適用条件
 
@@ -20,7 +76,15 @@
 
 OpenArm の片腕、SO 系の 5 軸、OpenArm 双腕の MuJoCo 記録の 330 エピソードを再生しました。上記の Ruckig 比較構成に対し、target モードの RMS ジャークは 330 件すべてで低下し、軌道の RMSE は 210 件で改善しました。期限内に静止し目標位置にも届いた回数は Chunkservo が 655/660、比較構成が 657/660 でした。[条件と再現方法](multi-robot.md)
 
-LeRobot ACT と Diffusion は小型モデルのランダム重み、openpi はクライアントとローカル模擬サーバーを使って入出力を確認しました。学習済み方策のタスク成功率や実機の性能は測定していません。
+LeRobot ACT と Diffusion は小型モデルのランダム重み、openpi はクライアントとローカル模擬サーバーを使って入出力を確認しました。
+
+別途、学習済み ACT を使い、MuJoCo 上の ALOHA に両手で箱を受け渡させました。50 Hz の制御で 25 ステップごとに 100 行を再推論し、6 秒で評価を終了する条件です。遅延 0、100、200 ms で成功したのは、各20試行中、経過行を飛ばすキューで 8、6、7 件、スプラインを加えると 4、7、7 件でした。全60組で 1 周期の最大指令変化は小さくなりましたが、**作業成功率の優位は確認できません**。実機は未測定です。
+
+別の20通りの初期条件で遅延を 100 ms に固定し、評価時間を6秒から8秒へ延ばすと、キューで 4/20 から 18/20、スプラインで 4/20 から 17/20 に増えました。一方、6秒条件の235回のスプライン接続のうち231回は、接続時の位置・速度・加速度と同じ指令上限を保つ限り、次の 20 ms 時点で少なくとも 1 軸は 0.01 rad 以内に追従できませんでした。各点の追従誤差と作業の成否は分けて評価してください。[再推論間隔、指令上限と評価時間の影響](latency.md)
+
+追加の[160試行](../benchmarks/controls/README.md)では、遅延100 ms、再推論間隔25周期と90周期での6秒以内の成功数は、RuckigもChunkservoも各4/20と11/20でした。指令と関節の1周期最大変化量の中央値はどちらもRuckigの方が小さくなりました。元の340試行を含めた500試行には、同じ初期条件を時間制限を変えて再実行した分も含まれます。
+
+受信と公開の遅延比較では予測内容と観測時刻を固定しています。25 ms追加すると、5記録のうち2記録で合計7か所、前の処理が終わる前に次の観測が来ます。推論中の要求を捨てる実装や、異なる動作で次の推論が変わる状況は、別途検証してください。
 
 ## 任意の時刻で指令を取り出す
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chunkservo"
-version = "0.3.0"
+version = "0.4.0"
 description = "Turn delayed robot action chunks into continuous joint references with a planned stopping time."
 requires-python = ">=3.10"
 readme = "README.md"
@@ -21,7 +21,9 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "scipy>=1.10", "ruff>=0.9"]
+tables = ["pyarrow>=15"]
+analysis = ["scipy>=1.10", "clarabel>=0.11.1,<0.12"]
+test = ["pytest>=8", "clarabel>=0.11.1,<0.12", "scipy>=1.10", "ruff>=0.9","pyarrow>=15"]
 bench = ["ruckig==0.19.4", "scipy>=1.10"]
 replay = ["pyarrow>=15", "ruckig==0.19.4"]
 

@@ -29,6 +29,8 @@ jobs:
           unzip -p docs/demo.zip demo.html | cmp - docs/demo.html
           mkdir -p dist
           cp web/index.html web/app.js web/style.css web/runs.js LICENSE dist/
+          cp docs/requirements.html dist/
+          unzip -p docs/delay-demo.zip report.html > dist/delay.html
           sed 's|<head>|<head><link rel="icon" href="data:,">|' docs/demo.html > dist/packets.html
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

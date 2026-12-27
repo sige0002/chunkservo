@@ -88,7 +88,7 @@ def read(source: Source, local: Path | None):
             return f.read(limit + 1)
 
     info = json.loads(fetch("json", "meta/info.json", 100_000))
-    raw = fetch("parquet", "data/chunk-000/file-000.parquet", 10_000_000)
+    raw = fetch("parquet", "data/chunk-000/file-000.parquet", 12_000_000)
     if hashlib.sha256(raw).hexdigest() != source.digest:
         raise ValueError(f"incorrect table checksum for {source.name}")
     names = info["features"]["action"]["names"]

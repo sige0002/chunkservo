@@ -443,6 +443,18 @@ footer {
 }
 
 @media (max-width: 680px) {
+  .top {
+    flex-direction: column;
+    align-items: flex-start;
+    height: auto;
+    padding: 12px 0;
+    gap: 9px;
+  }
+  nav {
+    width: 100%;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
   .tbl table,
   .tbl tbody,
   .tbl tr {

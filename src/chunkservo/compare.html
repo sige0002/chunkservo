@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Chunkservo · Delay comparison</title>
+<style>
+:root{--ink:#162d42;--soft:#52687a;--line:#dbe3e9;--blue:#195cb8;--red:#b34d18;--green:#087865;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f7;color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+.wrap{width:min(1200px,94%);margin:auto}
+header{background:#13263b;color:white;padding:14px 0}
+header strong{font-size:20px;letter-spacing:-.7px}
+header span{font:12px var(--mono);color:#cbdae6}
+.flex{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,31px);letter-spacing:-1px;margin-top:18px}
+h2{font-size:17px;letter-spacing:-.3px}
+p,.muted{color:var(--soft)}
+section{margin:15px 0;background:white;border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.stats span,small,th{font-size:12px;color:var(--soft);font-weight:550}
+.stats b{display:block;font-size:clamp(20px,2vw,27px);letter-spacing:-.6px}
+.stats div{min-width:0;overflow-wrap:anywhere}
+b,td{font-variant-numeric:tabular-nums}
+.red{color:var(--red)}.blue{color:var(--blue)}.green{color:var(--green)}
+button,select,input[type=number]{font:inherit;color:var(--ink);border-radius:8px;background:white;border:1px solid #b8c8d6;padding:.42rem .65rem;max-width:100%}
+button,select,input[type=checkbox]{cursor:pointer}
+button:hover,select:hover{background:#f0f5fa;border-color:var(--ink)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #e7982e;outline-offset:2px}
+#axis{max-width:min(290px,76vw)}
+#time{width:134px;font-family:var(--mono)}
+#save{background:#1b425f;border-color:#1b425f;color:white}
+.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+canvas{display:block;width:100%;height:296px;cursor:crosshair;touch-action:pan-y}
+#slider{width:100%;margin:0;accent-color:#173c5a}
+.timeline{padding:8px 0 14px}
+.details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.details div{background:#f4f7fa;padding:12px;border-radius:8px;overflow-wrap:anywhere}
+.details b{display:block;font-size:20px;font-family:var(--mono);margin:4px 0}
+.note{font-size:13px;margin-top:10px}
+#bound{margin-top:8px;overflow-wrap:anywhere}
+.scroll{overflow:auto;max-height:385px;margin-top:12px}
+table{width:100%;text-align:left;border-collapse:separate;border-spacing:0;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px}
+th{position:sticky;top:0;background:#f3f7fa;z-index:1}
+td{font-family:var(--mono);font-size:12px}
+tr.focus td{background:#edf5fc}
+td button{padding:3px 7px}
+footer{padding:5px 0 28px;color:var(--soft);font-size:13px}
+@media(max-width:680px){
+section{padding:13px}.stats{grid-template-columns:1fr 1fr;gap:12px}.details{grid-template-columns:1fr 1fr}
+.details div:last-child{grid-column:span 2}.details b{font-size:16px}
+canvas{height:265px}header span{font-size:10px}button{font-size:13px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap flex"><strong>Chunkservo</strong><span>OFFLINE REPLAY</span></div></header>
+<main class="wrap">
+<h1>Delay comparison</h1>
+<p id="setup"></p>
+<section class="stats">
+  <div><span>Accepted packets</span><b id="accepted"></b></div>
+  <div><span>Packets with rows left</span><b id="available"></b></div>
+  <div><span>Coverage lost</span><b class="red" id="lost"></b></div>
+  <div><span>Coverage gained</span><b class="green" id="gained"></b></div>
+</section>
+<section>
+  <div class="flex">
+    <div><h2>Reference position</h2><small>Joint units · seconds</small></div>
+    <div class="inline"><label for="axis">Axis</label><select id="axis"></select></div>
+  </div>
+  <canvas id="plot" aria-label="Reference position curves and active packet intervals. Use the time field to inspect exact values."></canvas>
+  <div class="timeline">
+    <input id="slider" type="range" min="0" max="10000" aria-label="Time in the comparison">
+    <div class="flex">
+      <label>Time <input id="time" type="number" step="any"> s</label>
+      <div class="inline">
+        <button id="peak">Peak change</button><button id="gap">First loss</button><button id="save">Save point JSON</button>
+      </div>
+    </div>
+  </div>
+  <div class="details" aria-live="polite">
+    <div><strong class="blue">Recorded</strong><b id="oldQ"></b><small id="oldState"></small></div>
+    <div><strong class="red">Shifted</strong><b id="newQ"></b><small id="newState"></small></div>
+    <div><strong>Position change</strong><b id="delta"></b><small id="rms"></small></div>
+  </div>
+  <p class="note">The strips show when a packet supplies the reference between its splice and rest. A published plan can still follow an earlier packet or hold. Shading marks coverage lost under the shift, including any extra startup wait.</p>
+</section>
+<section>
+  <div class="flex"><h2>How closely can this axis follow?</h2><button id="jump">Show target time</button></div>
+  <p id="bound"></p>
+  <p class="note">This lower bound uses the shifted plan’s position, velocity and acceleration at the splice. It checks only later target rows before the next handoff or rest. It describes a reference limit, with no motor model or feedback.</p>
+</section>
+<section>
+  <div class="flex"><h2>Packet decisions</h2><label><input type="checkbox" id="only"> Only changed reasons</label></div>
+  <p class="note">Select a packet to inspect its shifted decision time. Rows left counts all original targets at or after publication. The last two columns show the shifted time left before the age and publication deadlines. Negative values indicate overruns, subject to clock rounding.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Packet</th><th>Observation</th><th>Recorded</th><th>Shifted</th><th>Ready time</th><th>Rows left</th><th>Shifted splice</th><th>Age margin (ms)</th><th>Publish margin (ms)</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</section>
+<footer>Both runs use the same observations and predictions. They replay the reference planner only. Task success, robot tracking and physical stopping remain unmeasured.</footer>
+</main>
+<script id="data" type="application/json">%%DATA%%</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("data").textContent);
+const s = data.summary, duration = s.end - s.start;
+const axis = $("axis"), plot = $("plot"), ctx = plot.getContext("2d");
+const fmt = (x, n=4) => x === 0 ? "0" : Number(x.toPrecision(n)).toString();
+const signed = x => (x > 0 ? "+" : "") + fmt(x);
+const text = (id, str) => { $(id).textContent = str; };
+const change = key => s.recorded[key] + " → " + s.shifted[key];
+text("accepted", change("accepted"));
+text("available", change("with_rows"));
+text("lost", fmt(1000*s.lost_coverage.seconds, 6) + " ms");
+text("gained", fmt(1000*s.gained_coverage.seconds, 6) + " ms");
+text("setup", signed(s.arrival_ms) + " ms on arrival · " + signed(s.publish_ms) + " ms after arrival · " + s.selected.length + " of " + s.packets + " packets selected");
+s.axes.forEach((name,i) => axis.add(new Option(name,i)));
+const labels = ["recorded", "shifted"];
+const colors = ["#195cb8","#b34d18"];
+const selected = new Set(s.selected);
+for (const name of labels) {
+  data[name].updates = data.decisions.map(d => d[name]).sort((a,b) => a.ready_at - b.ready_at || a.packet - b.packet);
+}
+function latest(rows,t,key) {
+  let low = 0, high = rows.length;
+  while (low < high) {
+    const mid = (low+high) >>> 1;
+    if (rows[mid][key] <= t) low = mid+1; else high = mid;
+  }
+  return rows[low-1];
+}
+function sample(run,t) {
+  const part = latest(run.segments,t,"time"), dt = t - part.time;
+  const span = latest(run.coverage,t,0);
+  const last = latest(run.updates,t,"ready_at");
+  return {
+    packet: part.packet, coverage_packet: span && t < span[1] ? span[2] : null,
+    last_decision: last ? {packet:last.packet,ready_at:last.ready_at,reason:last.reason} : null,
+    q: part.q.map((q,i) => q + dt*(part.v[i]+dt*(part.a[i]/2+dt*part.jerk[i]/6))),
+    v: part.v.map((v,i) => v + dt*(part.a[i]+dt*part.jerk[i]/2)),
+    a: part.a.map((a,i) => a + dt*part.jerk[i]),
+    jerk: part.jerk
+  };
+}
+function point(t) {
+  const a = sample(data.recorded,t), b = sample(data.shifted,t);
+  return {time:t, axes:s.axes, recorded:a, shifted:b, delta_q:b.q.map((q,i) => q-a.q[i])};
+}
+let t = s.start, index = 0, witness = null;
+let offset = 0, width = 1, height = 1;
+const fraction = time => duration ? (time-s.start)/duration : 0;
+const x = time => offset + width*fraction(time);
+function draw(sample) {
+  const W = plot.clientWidth, H = plot.clientHeight, ratio = Math.min(2, window.devicePixelRatio || 1);
+  plot.width = W*ratio; plot.height = H*ratio;
+  ctx.scale(ratio,ratio);
+  offset = 72; width = Math.max(1,W-offset-12); height = H-100;
+  let min = Infinity, max = -Infinity;
+  const paths = labels.map(name => {
+    const parts = data[name].segments;
+    return parts.map((p,k) => {
+      const q = p.q[index], v = p.v[index], a = p.a[index], j = p.jerk[index];
+      const end = k+1 < parts.length ? parts[k+1].time : s.end, dt = end-p.time;
+      const last = q + dt*(v+dt*(a/2+dt*j/6));
+      const c1 = q+v*dt/3, c2 = last - dt*(v+dt*(a+dt*j/2))/3;
+      min = Math.min(min,q,c1,c2,last); max = Math.max(max,q,c1,c2,last);
+      return [x(p.time),q,x(end),last,c1,c2];
+    });
+  });
+  if (min === max) { min -= 1; max += 1; }
+  const y = q => 22 + height*(max-q)/(max-min);
+  ctx.font = "11px system-ui";ctx.textBaseline="middle";ctx.fillStyle="#52687a";
+  for (let k=0;k<=4;k++) {
+    const q = min+(max-min)*k/4;
+    ctx.textAlign="right";ctx.fillText(fmt(q),offset-9,y(q),offset-12);
+    ctx.fillStyle="#e4ebf1";ctx.fillRect(offset,y(q),width,1);ctx.fillStyle="#52687a";
+  }
+  for (const [start,end] of s.lost_coverage.intervals) {
+    ctx.fillStyle="#bd531720";ctx.fillRect(x(start),20,x(end)-x(start),height+5);
+  }
+  for (let i=0;i<2;i++) {
+    ctx.strokeStyle=ctx.fillStyle=colors[i];ctx.lineWidth=2.3;
+    ctx.setLineDash(i ? [6,3] : []);
+    ctx.beginPath();
+    for (const [u,q,w,last,c1,c2] of paths[i]) {
+      ctx.moveTo(u,y(q));ctx.bezierCurveTo(u+(w-u)/3,y(c1),w-(w-u)/3,y(c2),w,y(last));
+    }
+    ctx.stroke();ctx.setLineDash([]);
+    const bottom = height+42+18*i;
+    ctx.textAlign="right";ctx.fillText(i?"Shifted":"Recorded",offset-9,bottom);
+    ctx.fillStyle="#edf1f4";ctx.fillRect(offset,bottom-4,width,8);
+    ctx.fillStyle=colors[i];
+    for (const [a,b] of data[labels[i]].coverage) ctx.fillRect(x(a),bottom-4,x(b)-x(a),8);
+  }
+  const ticks = W < 500 ? 2 : 5;
+  for (let k=0;k<=ticks;k++) {
+    const value=s.start + duration*k/ticks;
+    ctx.textAlign=k===0?"left":k===ticks?"right":"center";
+    ctx.fillStyle="#52687a";ctx.fillText(fmt(value,5)+" s",x(value),H-16,width/ticks);
+  }
+  ctx.fillStyle="#223e57";ctx.fillRect(x(t)-0.7,12,1.4,height+58);
+  labels.forEach((name,i)=>{
+    ctx.beginPath();ctx.arc(x(t),y(sample[name].q[index]),i?4:6,0,2*Math.PI);
+    ctx.fillStyle=colors[i];ctx.fill();
+  });
+}
+function stateLabel(item) {
+  const shown = item.packet === null ? "No plan" : "Published #"+item.packet;
+  const source = item.coverage_packet === null ? "hold" : "following #"+item.coverage_packet;
+  return shown + " · " + source;
+}
+function show(time) {
+  t = Math.min(s.end,Math.max(s.start,time));
+  const p = point(t), last = p.shifted.last_decision;
+  $("time").value = t; $("slider").value = 10000*fraction(t);
+  text("oldQ",fmt(p.recorded.q[index],7));text("newQ",fmt(p.shifted.q[index],7));
+  text("delta",fmt(p.delta_q[index],7));
+  text("oldState",stateLabel(p.recorded));text("newState",stateLabel(p.shifted));
+  const d = s.position_difference[index];
+  text("rms","Peak "+fmt(d.peak,6)+" · RMS "+fmt(d.rms,6));
+  const previous = $("rows").querySelector(".focus");
+  if (previous) previous.classList.remove("focus");
+  if (last) $("packet-"+last.packet)?.classList.add("focus");
+  draw(p);
+}
+function changeAxis() {
+  index=Number(axis.value); witness=null;
+  for (const {packet,shifted} of data.decisions) {
+    const bound=shifted.handoff?.error_floor[index];
+    if (bound && (!witness || bound.minimum_error > witness.minimum_error)) witness={...bound,packet};
+  }
+  $("jump").disabled=!witness;
+  text("bound",witness ?
+    "Packet #"+witness.packet+", row "+witness.row+" at "+fmt(witness.time,8)+" s. The "+witness.limit+
+    " limit forces a position error of at least "+fmt(witness.minimum_error,6)+" in this axis’s units. The fitted reference misses by "+
+    fmt(Math.abs(witness.reference-witness.target),6)+"." :
+    "No positive error bound found for this axis. This does not establish that the targets can all be reached.");
+  show(t);
+}
+function table() {
+  const body=$("rows");
+  body.replaceChildren();
+  for (const {packet,recorded:a,shifted:b} of data.decisions) {
+    if ($("only").checked && a.reason===b.reason) continue;
+    const tr=body.insertRow();tr.id="packet-"+packet;
+    const jump=document.createElement("button");
+    jump.textContent="#"+packet+(selected.has(packet)?" •":"");
+    jump.title=selected.has(packet)?"Selected for delay":"Unchanged timing";
+    jump.onclick=()=>show(b.ready_at);tr.insertCell().append(jump);
+    tr.insertCell().textContent=fmt(a.observed_at,7);
+    for (const part of [a,b]) {
+      const cell=tr.insertCell();cell.textContent=part.reason;
+      cell.className=part.accepted?"green":"red";
+    }
+    tr.insertCell().textContent=fmt(a.ready_at,6)+" → "+fmt(b.ready_at,6);
+    tr.insertCell().textContent=a.rows_at_ready+" → "+b.rows_at_ready;
+    tr.insertCell().textContent=fmt(b.splice,7);
+    for (const value of [b.age_margin_s,b.publication_margin_s]) {
+      const cell=tr.insertCell();cell.textContent=Math.abs(value)<1e-12?"0":signed(value*1000);
+      if (value < -1e-12) cell.className="red";
+    }
+  }
+}
+axis.onchange=changeAxis;
+$("only").onchange=()=>{table();show(t);};
+$("time").min=s.start;$("time").max=s.end;
+$("time").onchange=()=>show(Number.isFinite($("time").valueAsNumber)?$("time").valueAsNumber:t);
+$("slider").oninput=()=>show(s.start + duration*Number($("slider").value)/10000);
+$("peak").onclick=()=>show(s.position_difference[index].at);
+$("gap").disabled=!s.lost_coverage.intervals.length;
+$("gap").onclick=()=>show(s.lost_coverage.intervals[0][0]);
+$("jump").onclick=()=>show(witness.time);
+plot.onclick=e=>show(s.start+duration*(e.clientX-plot.getBoundingClientRect().left-offset)/width);
+$("save").onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(point(t),null,2)],{type:"application/json"}));
+  const a=document.createElement("a");
+  a.href=url;a.download="comparison-"+t+".json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+};
+table(); t=s.position_difference[0].at;changeAxis();
+new ResizeObserver(()=>draw(point(t))).observe(plot);
+</script>
+</body>
+</html>

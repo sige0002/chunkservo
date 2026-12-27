@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Try a delayed robot policy, stop sending actions and measure which joint references reach the last target at rest."
+    />
+    <title>Chunkservo · Action chunk replay</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="runs.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="frame top">
+        <a class="brand" href="./"
+          ><svg
+            viewBox="0 0 46 30"
+            width="40"
+            height="29"
+            fill="none"
+            stroke-linecap="round"
+          >
+            <path
+              d="M3 26H8C20 26 21 5 33 5H43"
+              stroke="#65ecd0"
+              stroke-width="4"
+            />
+            <path d="M5 5H11M35 25H41" stroke="#bad0f4" stroke-width="4" /></svg
+          >Chunkservo</a
+        >
+        <nav>
+          <a href="packets.html">Packet log</a
+          ><a href="https://github.com/sige0002/chunkservo">GitHub ↗</a>
+        </nav>
+      </div>
+    </header>
+    <main class="frame">
+      <div class="heading">
+        <div>
+          <div class="eyebrow">ACTION CHUNKS　 /　 150 Hz REPLAY</div>
+          <h1>What if the next action never arrives?</h1>
+          <p>
+            Three predictions, each 600 ms long. The last one expires at 1.000
+            s. Watch where the joint reference stops.
+          </p>
+        </div>
+      </div>
+      <div class="layout">
+        <section class="plot card">
+          <div class="bar">
+            <div class="tabs" role="group" aria-label="Plot variable">
+              <button data-show="p">Position</button
+              ><button data-show="v">Velocity</button
+              ><button data-show="j">Jerk</button>
+            </div>
+            <output id="unit">degrees</output>
+          </div>
+          <div class="key">
+            <span id="goal">Prediction</span
+            ><span class="primary">Chunkservo target</span
+            ><span class="other" id="other">Ruckig</span>
+          </div>
+          <canvas
+            id="chart"
+            aria-label="Reference curves and packet arrival times"
+          ></canvas>
+          <div class="playbar">
+            <button id="play" aria-label="Play">▶</button
+            ><output id="time"></output
+            ><input
+              type="range"
+              id="clock"
+              min="0"
+              max="210"
+              value="150"
+              aria-label="Time in ticks"
+            /><button id="end">Expiry</button>
+          </div>
+          <div id="values"></div>
+        </section>
+        <section class="card controls">
+          <h2>Simulate an outage</h2>
+          <label for="case">One-joint motion</label>
+          <select id="case">
+            <option value="sweep">Smooth sweep</option>
+            <option value="reverse">Change direction</option>
+            <option value="reach">Fast reach</option>
+          </select>
+          <div class="bar">
+            <label for="delay">Inference delay</label><output id="lag"></output>
+          </div>
+          <input
+            type="range"
+            step="40"
+            min="0"
+            max="240"
+            id="delay"
+            value="120"
+          />
+          <div class="bar ticks"><span>0 ms</span><span>240 ms</span></div>
+          <label for="rate">Policy rate</label>
+          <select id="rate">
+            <option value="50">50 Hz · 31 rows</option>
+            <option value="30">30 Hz · 19 rows</option>
+          </select>
+          <label for="compare">Compare target mode with</label>
+          <select id="compare">
+            <option value="guard">Ruckig · filtered backup</option>
+            <option value="free">Chunkservo · free endpoint</option>
+            <option value="strict">Chunkservo · 0.1° admission limit</option>
+          </select>
+          <div id="note"></div>
+        </section>
+      </div>
+      <section class="card scores">
+        <div class="bar">
+          <h2>At the last deadline</h2>
+          <button id="download">Export traces ↓</button>
+        </div>
+        <p>
+          Rest requires both zero speed and zero acceleration within numerical
+          tolerance. End errors are relative to the last requested target,
+          including rejected packets.
+        </p>
+        <div class="tbl">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>At 1.000 s</th>
+                <th>End error</th>
+                <th>Path RMSE</th>
+                <th>RMS jerk</th>
+                <th>Rejected</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="explain"></p>
+      </section>
+      <section class="card evidence">
+        <div class="eyebrow">SEPARATE EXPERIMENT　 /　 330 EPISODES</div>
+        <h2>Does it transfer across robots?</h2>
+        <p>
+          Three public joint logs with simulated inference delays. The bars show
+          changes in RMS jerk for target mode against the filtered per-axis
+          Ruckig backup. Each comparison uses that dataset’s native units.
+        </p>
+        <div id="bench"></div>
+        <p>
+          Chunkservo had lower RMS jerk on all 330 episodes and lower path error
+          on 210. At 660 packet deadlines, it reached the target at rest 655
+          times, compared with 657 for the Ruckig adapter.
+          <a
+            href="https://github.com/sige0002/chunkservo/blob/main/docs/multi-robot.md"
+            >Methods, tolerances and other timing schedules ↗</a
+          >
+        </p>
+      </section>
+      <details class="card">
+        <summary>How the interactive curves were generated</summary>
+        <p>
+          Each control selects one of 42 precomputed runs of the Python solvers.
+          The inputs are synthetic unwrapped positions. The packets start at 0,
+          200 and 400 ms and arrive after the selected delay. Row zero is due at
+          the observation time. Every accepted update uses its original clock.
+          Solver time is excluded.
+        </p>
+        <p>
+          Reference limits are 2 rad/s, 12 rad/s² and 160 rad/s³. The Ruckig
+          adapter attempts one preview step with an 11-tick lead and filtering
+          radius of 6. It keeps the step if a backup can reach the last point at
+          rest on time. Chunkservo uses a 20 ms knot spacing and smoothing
+          weight 64. The optional admission limit rejects a packet if the
+          planned final position misses by more than 0.1°.
+        </p>
+        <p>
+          Path RMSE includes all samples from 0 to 1 s. Jerk is the change in
+          acceleration divided by 1/150 s, measured on the same interval. After
+          expiry the plot continues for 400 ms. The rest tolerance is 10⁻⁶ for
+          velocity and acceleration in radians and seconds.
+          <a
+            href="https://github.com/sige0002/chunkservo/blob/main/web/generate.py"
+            >Reproduce the curves ↗</a
+          >
+        </p>
+      </details>
+      <footer>
+        Software references only. No hardware feedback, collision checks or
+        physical stopping guarantees.
+        <a
+          href="https://github.com/sige0002/chunkservo/blob/main/docs/integration.md"
+          >Connect a policy ↗</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

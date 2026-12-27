@@ -17,7 +17,6 @@ from aloha import (
     JERK,
     RATE,
     TICKS,
-    TIME,
     TUNING,
     VELOCITY,
     Replay,
@@ -30,7 +29,16 @@ from aloha import (
 )
 
 
-def aimed(data: Trial, *, mode: str, lead: int = 12, radius: int = 5) -> Replay:
+def aimed(
+    data: Trial,
+    *,
+    mode: str,
+    lead: int = 12,
+    radius: int = 5,
+    rate: int = RATE,
+    horizon: int = HORIZON,
+    scale: float = 1.0,
+) -> Replay:
     """Ruckig with an explicit endpoint. Use only current packet targets.
 
     Direct: solve to the final position at each arrival.
@@ -40,15 +48,15 @@ def aimed(data: Trial, *, mode: str, lead: int = 12, radius: int = 5) -> Replay:
     """
     n = data.reference.shape[1]
     inp = ruckig.InputParameter(n)
-    inp.max_velocity = [VELOCITY] * n
-    inp.max_acceleration = [ACCELERATION] * n
-    inp.max_jerk = [JERK] * n
+    inp.max_velocity = [scale * VELOCITY] * n
+    inp.max_acceleration = [scale * ACCELERATION] * n
+    inp.max_jerk = [scale * JERK] * n
     inp.synchronization = (
         ruckig.Synchronization.Time if mode == "timed" else ruckig.Synchronization.No
     )
-    motion = ruckig.Ruckig(n, 1 / RATE)
+    motion = ruckig.Ruckig(n, 1 / rate)
     active, probe = ruckig.Trajectory(n), ruckig.Trajectory(n)
-    state = np.zeros((len(TIME), 3, n))
+    state = np.zeros((len(data.reference), 3, n))
     state[0, 0] = data.reference[0]
     start = None
 
@@ -59,26 +67,26 @@ def aimed(data: Trial, *, mode: str, lead: int = 12, radius: int = 5) -> Replay:
         if flag not in (ruckig.Result.Working, ruckig.Result.Finished):
             raise RuntimeError(f"Ruckig returned {flag}")
 
-    for tick in range(len(TIME) - 1):
+    for tick in range(len(data.reference) - 1):
         end = int(data.expiry[tick])
         if tick in data.packets:
             if mode == "timed":
-                inp.minimum_duration = (end - tick) / RATE
+                inp.minimum_duration = (end - tick) / rate
             calculate(state[tick].tolist(), data.reference[end].tolist(), active)
             start = tick
         if mode == "guard" and end > tick:
             aim = min(tick + lead, end)
-            part = data.reference[max(end - HORIZON, aim - radius) : min(end, aim + radius) + 1]
+            part = data.reference[max(end - horizon, aim - radius) : min(end, aim + radius) + 1]
             calculate(state[tick].tolist(), part.mean(axis=0).tolist(), probe)
-            next_state = probe.at_time(min(1 / RATE, probe.duration))
+            next_state = probe.at_time(min(1 / rate, probe.duration))
             calculate(next_state, data.reference[end].tolist(), probe)
-            if probe.duration <= (end - tick - 1) / RATE + 1e-12:
+            if probe.duration <= (end - tick - 1) / rate + 1e-12:
                 start = tick + 1
                 active, probe = probe, active
         if start is None:
             state[tick + 1] = state[tick]
         else:
-            state[tick + 1] = active.at_time(min((tick + 1 - start) / RATE, active.duration))
+            state[tick + 1] = active.at_time(min((tick + 1 - start) / rate, active.duration))
     return Replay(state, Counter())
 
 
@@ -182,7 +190,7 @@ SOURCES = {
 def setup(task):
     # The original harness binds its clock arrays at module import. Reset them
     # in every process to cover each complete episode on the same 125 Hz clock.
-    global TIME, TICKS
+    global TICKS
     revision, size, digest, _, length = SOURCES[task]
     prefix = "static" if task == "coffee" else "mobile"
     repo = f"lerobot/aloha_{prefix}_{task}"
@@ -191,7 +199,7 @@ def setup(task):
     )
     aloha.SIZE, aloha.DIGEST, aloha.LENGTH = size, digest, length
     aloha.TICKS = TICKS = np.arange((length - 1) * RATE // aloha.FPS + 1)
-    aloha.TIME = TIME = TICKS / RATE
+    aloha.TIME = TICKS / RATE
 
 
 def main():

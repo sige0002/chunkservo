@@ -15,7 +15,72 @@ A planner owns one fixed joint order and one clock. Start it while the reference
 
 For a model whose row zero describes the first *future* action at 50 Hz, pass `period=0.02, first_at=observed_at + 0.02`. Passing an already shortened queue without its adjusted `first_at` drops the prefix twice. If each camera or inference worker uses its own clock, convert timestamps to a common timeline before submitting. Preserve the original observation time even if a transport retries.
 
-Use the joint columns after denormalization. For a single prediction shaped `(1, T, D)`, remove only the batch dimension. Convert Cartesian or relative actions using the same frame, scaling and reference pose as training before passing them here. Do not smooth a binary gripper or a quaternion as if its components were independent joints.
+## Select joint columns
+
+Call `joint_positions` on one **postprocessed** action chunk. The axes you select must already contain absolute, unwrapped joint positions in the units of your planner. A tensor cannot tell us whether it contains normalized predictions, Cartesian waypoints, velocities, torques or position commands. Convert using your checkpoint's own transforms and robot convention first. Schedule discrete gripper or mode changes separately.
+
+This complete example maps two joint columns into a different order. The gripper is in the middle. The original clock stays attached to every row.
+
+```python
+import numpy as np
+from chunkservo import Limits, Planner, joint_positions
+
+planner = Planner([0.0, 0.0], Limits(2.0, 12.0, 160.0), knot_dt=0.02)
+t = np.arange(31) / 50
+output = {"action": np.stack((-0.1 * t, t > 0.3, 0.2 * t), axis=1)[None]}
+q = joint_positions(
+    output,
+    key="action",
+    names=["elbow", "gripper", "shoulder"],
+    axes=["shoulder", "elbow"],
+)
+assert q.shape == (31, 2)
+decision = planner.submit(q, observed_at=0.0, now=0.1, period=0.02)
+assert decision.accepted and decision.skipped == 5
+```
+
+- **Known column indices.** `joint_positions(output, key="action", width=3, axes=[2, 0])` produces the same array. `width` is the expected width **before** selection. Supply the documented width so a changed layout fails early. An unchanged width cannot reveal a silent column swap.
+- **Named columns.** Supply the source's ordered labels in `names` and the desired planner order in `axes`. Passing current metadata lets the adapter follow a column reorder. Missing or repeated names raise `ValueError`. Use those same joint names and units for `q0` and all per-axis limits.
+- **Exactly one stream.** Accepts `[T, D]` or `[1, T, D]`, including a single row or axis. It never flattens multiple batches, guesses the time axis or squeezes a length-one joint axis. For a dictionary, supply the action `key` explicitly. Larger batches must be split by the caller. A two-dimensional array is always interpreted as time by channels.
+- **Validation and copying.** All values must be finite and numeric, including excluded columns. Masked arrays, booleans, out-of-range indices, repeated axes and schema mismatches raise `ValueError` before the planner sees a packet. The result is a detached, independent float64 NumPy matrix. A torch tensor is transferred to the CPU, which may synchronize the device. Read `now` **after** conversion.
+
+### LeRobot ACT and Diffusion
+
+For a checkpoint whose processor supports complete chunks, the integration point is after the policy's prediction and postprocessing. Use the policy's required observation history and input transforms. The following assumes five absolute joint positions and a gripper in the last column.
+
+```python
+prediction = policy.predict_action_chunk(prepared_batch)
+absolute = postprocessor(prediction)
+q = joint_positions(absolute, width=6, axes=range(5))
+```
+
+[LeRobot ACT](https://github.com/huggingface/lerobot/blob/main/src/lerobot/policies/act/modeling_act.py) can predict a longer sequence than it ordinarily executes. [LeRobot Diffusion](https://github.com/huggingface/lerobot/blob/main/src/lerobot/policies/diffusion/modeling_diffusion.py) uses observation history and returns an action window from its horizon. Inspect both the returned length and what time its first row represents. `select_action` typically returns a **single** action. Some policies use another layout, for example [this time-major TD-MPC case](https://github.com/huggingface/lerobot/issues/4870). An output mapping can carry extra predictions under other keys. Extract and postprocess its action field as required by the [processor contract](https://github.com/huggingface/lerobot/blob/main/docs/source/bring_your_own_policies.mdx).
+
+**Check the horizon for longer predictions.** At 50 Hz, 100 rows starting at the observation span 1.98 s. The default 0.6 s horizon in `free` mode uses the front of that sequence through its final eligible knot. In `target` mode the same full packet gets `endpoint_after_horizon`. If the policy intends a 0.6 s lookahead, pass `q[:31]` at the original row times. This explicitly changes the target to row 30. To target row 99, choose a longer horizon such as `horizon=2.0, knot_dt=0.02` and account for how long the reference could keep moving without an update.
+
+### openpi
+
+The [openpi remote client](https://github.com/Physical-Intelligence/openpi/blob/main/docs/remote_inference.md) returns an `actions` matrix. For a deployment with six joint positions and one gripper per arm, use the full reply as follows.
+
+```python
+reply = client.infer(observation)
+q = joint_positions(reply, key="actions", width=14, axes=[*range(6), *range(7, 13)])
+```
+
+Check the deployed [output transform](https://github.com/Physical-Intelligence/openpi/blob/main/src/openpi/policies/aloha_policy.py). The example assumes the returned coordinates already match your planner. Send the chunk once with its original observation time. Do not reapply a delta conversion already performed by the server.
+
+### Run the framework checks
+
+From a checkout, run either command in its own environment. `uv` isolates the incompatible NumPy requirements of these two framework versions. The library itself requires neither framework.
+
+```sh
+uv run --no-project --python 3.12 --with . --with 'lerobot[diffusion]==0.7.1' python examples/lerobot_policy.py
+uv run --no-project --python 3.12 --with . --with 'openpi-client==0.1.2' --with 'typing-extensions>=4.4' python examples/openpi_policy.py
+```
+
+The [LeRobot example](../examples/lerobot_policy.py) runs actual ACT and Diffusion models with small random weights on the CPU. It verifies their native output processors against synthetic statistics, selects five columns from `[1, 16, 6]` and checks that four elapsed rows are skipped. The [openpi example](../examples/openpi_policy.py) uses the real WebSocket client with a synthetic reply from a local loopback server. It selects twelve joints from `[31, 14]` and checks that five elapsed rows are skipped. These examples test the interfaces. They make no claim about policy quality. For measured reference behavior on public logs, see [three additional robot layouts](multi-robot.md).
+
+[ACT](https://arxiv.org/abs/2304.13705) and [Diffusion Policy](https://arxiv.org/abs/2303.04137) motivate predicting multiple actions at a time. [Real-Time Chunking](https://arxiv.org/abs/2506.07339) addresses inference delay during generation. Chunkservo takes the resulting positions and schedules their reference curve. If another layer already discarded elapsed rows, preserve the adjusted first-row timestamp.
 
 ## Choose the reference contract
 

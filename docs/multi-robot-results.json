@@ -1,0 +1,165 @@
+{
+  "seed": 21447,
+  "openarm": {
+    "episodes": 250,
+    "target_vs_independent": {
+      "lower_rmse": 177,
+      "lower_jerk": 250,
+      "lower_both": 177
+    },
+    "deadlines": 500,
+    "packets": 12647,
+    "methods": {
+      "shared": {
+        "rmse": 0.029163043737718046,
+        "rms_jerk": 47.09048691362663,
+        "held": 497,
+        "success": 497,
+        "worst": 0.0032007013637782578,
+        "rejected": {}
+      },
+      "independent": {
+        "rmse": 0.024410427848633273,
+        "rms_jerk": 44.846094428324335,
+        "held": 497,
+        "success": 497,
+        "worst": 0.0064179686695691185,
+        "rejected": {}
+      },
+      "free": {
+        "rmse": 0.026832516466396505,
+        "rms_jerk": 29.982248451800807,
+        "held": 500,
+        "success": 266,
+        "worst": 0.40800854973098977,
+        "rejected": {}
+      },
+      "target": {
+        "rmse": 0.024327701686756967,
+        "rms_jerk": 34.34847754402668,
+        "held": 500,
+        "success": 495,
+        "worst": 0.09520945512053247,
+        "rejected": {}
+      },
+      "strict": {
+        "rmse": 0.18630586523554452,
+        "rms_jerk": 31.112534524108955,
+        "held": 500,
+        "success": 430,
+        "worst": 1.7599381506443024,
+        "rejected": {
+          "endpoint_error": 1554
+        }
+      }
+    }
+  },
+  "so101": {
+    "episodes": 50,
+    "target_vs_independent": {
+      "lower_rmse": 17,
+      "lower_jerk": 50,
+      "lower_both": 17
+    },
+    "deadlines": 100,
+    "packets": 1711,
+    "methods": {
+      "shared": {
+        "rmse": 4.7866700464226835,
+        "rms_jerk": 7620.377435144932,
+        "held": 100,
+        "success": 100,
+        "worst": 2.842170943040401e-14,
+        "rejected": {}
+      },
+      "independent": {
+        "rmse": 4.082147930592582,
+        "rms_jerk": 6503.5116477717465,
+        "held": 100,
+        "success": 100,
+        "worst": 2.842170943040401e-14,
+        "rejected": {}
+      },
+      "free": {
+        "rmse": 4.159751110340418,
+        "rms_jerk": 4364.21593497355,
+        "held": 100,
+        "success": 56,
+        "worst": 12.114033383301951,
+        "rejected": {}
+      },
+      "target": {
+        "rmse": 4.127338071838988,
+        "rms_jerk": 5517.079848945481,
+        "held": 100,
+        "success": 100,
+        "worst": 0.0,
+        "rejected": {}
+      },
+      "strict": {
+        "rmse": 23.155708437223424,
+        "rms_jerk": 5055.732588566108,
+        "held": 100,
+        "success": 87,
+        "worst": 93.13684511184692,
+        "rejected": {
+          "endpoint_error": 366
+        }
+      }
+    }
+  },
+  "sim": {
+    "episodes": 30,
+    "target_vs_independent": {
+      "lower_rmse": 16,
+      "lower_jerk": 30,
+      "lower_both": 16
+    },
+    "deadlines": 60,
+    "packets": 731,
+    "methods": {
+      "shared": {
+        "rmse": 0.05340676793888497,
+        "rms_jerk": 98.48416700924676,
+        "held": 60,
+        "success": 60,
+        "worst": 4.440892098500626e-16,
+        "rejected": {}
+      },
+      "independent": {
+        "rmse": 0.03639724931338119,
+        "rms_jerk": 62.86554939843323,
+        "held": 60,
+        "success": 60,
+        "worst": 4.440892098500626e-16,
+        "rejected": {}
+      },
+      "free": {
+        "rmse": 0.03544880764058582,
+        "rms_jerk": 43.8555136536716,
+        "held": 60,
+        "success": 13,
+        "worst": 0.16050962407648472,
+        "rejected": {}
+      },
+      "target": {
+        "rmse": 0.03636314988194894,
+        "rms_jerk": 55.55979980130565,
+        "held": 60,
+        "success": 60,
+        "worst": 0.0,
+        "rejected": {}
+      },
+      "strict": {
+        "rmse": 0.3731127266506191,
+        "rms_jerk": 34.74675182906764,
+        "held": 60,
+        "success": 30,
+        "worst": 1.3676994442939758,
+        "rejected": {
+          "endpoint_error": 310
+        }
+      }
+    }
+  }
+}

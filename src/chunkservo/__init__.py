@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from .actions import joint_positions
 from .planner import Candidate, Planner, Update
 from .spline import Envelope, Limits, Plan, Reference
 
@@ -20,4 +21,5 @@ __all__ = [
     "Reference",
     "Update",
     "get_include",
+    "joint_positions",
 ]

@@ -2,6 +2,10 @@
 
 **Turn delayed action chunks into smooth joint references that come to rest on time.** Pass an array of absolute joint positions, the original observation time and the action period. Choose software limits for speed, acceleration and jerk. No URDF, motor model, GPU or ROS installation is required.
 
+[**Try an inference outage**](https://sige0002.github.io/chunkservo/) · [See a deadline miss](https://sige0002.github.io/chunkservo/?case=reach&delay=200) · [Compare 330 episodes](docs/multi-robot.md) · [日本語](docs/ja.md)
+
+Change the delay, policy rate and motion in the browser. Compare position, velocity and jerk, then export the reference traces. Each of the [42 synthetic scenarios](web/generate.py) uses the actual Python solvers. At 200 ms of delay on the fast reach, target mode stops 9.16° short. The Ruckig backup is closer to the goal and still moving at the deadline.
+
 Run a two-joint example that includes a delayed solve, an out-of-order packet and an inference outage.
 
 ```sh
@@ -9,6 +13,23 @@ uvx --from git+https://github.com/sige0002/chunkservo chunkservo demo --terminal
 ```
 
 Open `run/report.html` to scrub the timeline and inspect each decision. The demo runs offline after installation. [Download the demo ZIP](https://github.com/sige0002/chunkservo/raw/main/docs/demo.zip), extract `demo.html` and open it without Python.
+
+## Can I use my policy?
+
+`joint_positions` accepts a postprocessed NumPy array or PyTorch tensor shaped `[T, D]` or `[1, T, D]`. It also accepts a mapping with an explicit key. Select axes in planner order and leave grippers out.
+
+```python
+import numpy as np
+from chunkservo import joint_positions
+
+# Example reply from a policy with six joints and one gripper per arm.
+reply = {"actions": np.zeros((31, 14))}  # Replace with a decoded policy reply.
+q = joint_positions(reply, key="actions", width=14, axes=[*range(6), *range(7, 13)])
+```
+
+Use **absolute joint targets** in the same units as the planner. The adapter preserves every row and checks the layout. Your policy still owns denormalization and action decoding. [Named axes, LeRobot ACT and Diffusion, and openpi examples](docs/integration.md#select-joint-columns)
+
+We replayed **330 episodes outside ALOHA** across five, seven and fourteen joint axes. Compared with our filtered per-axis Ruckig endpoint adapter, Chunkservo target mode had lower RMS tick-averaged jerk on **330/330** episodes and lower path RMSE on **210/330**. The Ruckig adapter reached more targets at rest, **657/660 versus 655/660**. [OpenArm and SO results, failures and reproduction](docs/multi-robot.md)
 
 ## What if the next packet never comes?
 

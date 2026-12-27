@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Chunkservo · Reference replay</title>
+<style>
+:root {
+  --ink:#14263a;--sub:#516377;--line:#dce3ea;--muted:#70829a;
+  --blue:#1765c1;--teal:#067a68;--rust:#aa4225;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f5;color:var(--ink);font:14px/1.48 system-ui,sans-serif}
+button,select,input{font:inherit;cursor:pointer;color:inherit}
+button,select{border:1px solid var(--line);border-radius:7px;background:white;padding:.46rem .68rem}
+button:hover,select:hover{border-color:#91a8bd}
+:focus-visible{outline:3px solid #eb9b39;outline-offset:2px}
+.wrap{width:min(1350px,95%);margin:auto}
+header{background:#13263b;color:white}
+header .wrap,.bar,.row,.key,.controls,.title{display:flex;align-items:center}
+header .wrap{gap:16px;min-height:63px;justify-content:space-between}
+.brand{display:flex;gap:9px;align-items:center;font-weight:700;font-size:20px;letter-spacing:-.8px}
+.brand svg{width:34px;height:29px}
+header .tag{font:12px var(--mono);letter-spacing:.3px;color:#bcd0de}
+main{padding:23px 0}
+.title{justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 18px}
+h1{font-size:clamp(23px,2.5vw,31px);letter-spacing:-1.1px;margin:0;line-height:1.18}
+h2{margin:0;font-size:16px;letter-spacing:-.3px}
+.label{display:block;font-size:12px;font-weight:550;color:var(--sub)}
+#axis{margin-left:9px;padding-right:18px;max-width:230px}
+.stats,.box{background:white;border-radius:13px;border:1px solid #d9e1e9;box-shadow:0 2px 4px #1d354508;min-width:0;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:15px 0;margin-bottom:16px}
+.stats div{padding:0 clamp(12px,2vw,27px);border-right:1px solid var(--line)}
+.stats div:last-child{border:0}
+.stats b{display:block;font-size:clamp(18px,2.13vw,26px);letter-spacing:-.7px;line-height:1.27;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stats .label{margin-bottom:3px}
+.good{color:var(--teal)}.bad{color:var(--rust)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:16px}
+.chart{padding:17px 20px 13px}
+.bar{justify-content:space-between;gap:8px;flex-wrap:wrap}
+.key{gap:15px;flex-wrap:wrap;color:var(--sub);font-size:12px}
+.key span{display:inline-flex;align-items:center;gap:5px}
+.key i{width:18px;border-top:3px solid var(--blue)}
+.key .raw{border-top:2px dashed #78889f}
+.key .hold{height:11px;width:11px;border:0;background:#c6ece4}
+.key .drop{border:0;background:#ef8257;height:9px;width:9px;transform:rotate(45deg)}
+canvas{display:block;width:100%;height:344px;touch-action:pan-y;cursor:crosshair;margin:8px 0 0}
+#timeline{flex:auto;min-width:60px;accent-color:var(--blue);width:100%}
+.controls{gap:12px;border-top:1px solid var(--line);padding-top:12px}
+#play{width:76px;flex-shrink:0;background:#173953;color:white;border:0;font-size:13px;font-weight:650}
+#clock{font:13px var(--mono);min-width:67px;text-align:right}
+.readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:8px;background:#f0f5f9;padding:10px 14px;gap:7px;margin:12px 0 0}
+.readout b{font:600 14px var(--mono);overflow-wrap:anywhere}
+.readout span{font-size:11px;color:var(--sub);display:block;margin-bottom:3px}
+aside{display:flex;flex-direction:column;contain:size}
+aside .bar{padding:16px;border-bottom:1px solid var(--line)}
+#count{font:12px var(--mono);color:var(--sub)}
+#events{overflow:auto;height:0;flex:1;min-height:200px;scrollbar-width:thin}
+.event{border:0;border-radius:0;width:100%;padding:10px 13px;background:white;display:grid;grid-template-columns:36px 1fr auto;align-items:center;text-align:left;gap:9px;font-size:13px;border-bottom:1px solid #f0f3f6}
+.event:hover{background:#f2f6fa}
+.event.selected{background:#eaf2ff;box-shadow:3px 0 var(--blue) inset}
+.event .id,.event time{font:12px var(--mono);color:var(--sub)}
+.event b{font-size:12px;font-weight:640}
+.event b:before{display:inline-block;content:'';width:7px;height:7px;border-radius:100%;margin-right:7px;background:currentColor}
+.detail{border-top:1px solid var(--line);padding:12px 16px;background:#f8fafc;min-height:162px}
+#decision{font-size:13px;margin:0 0 7px}
+.row{justify-content:space-between;color:var(--sub);font-size:12px;gap:8px;line-height:1.7}
+.row span:last-child{font:12px var(--mono);color:var(--ink)}
+#reason{font-size:12px;margin-top:6px;color:var(--sub)}
+footer{margin:14px 1px 0;color:var(--sub);font-size:12px}
+@media (max-width:960px){aside{contain:none}.grid{grid-template-columns:1fr}#events{flex:auto;height:230px}.detail{min-height:0}}
+@media (max-width:610px){
+ .wrap{width:94%}header .tag{font-size:10px}main{padding:16px 0}
+ .stats{grid-template-columns:1fr 1fr;padding:0}.stats div{padding:10px 13px;border-bottom:1px solid var(--line)}
+ .stats div:nth-child(even){border-right:0}.stats div:nth-child(n+3){border-bottom:0}
+ .chart{padding:13px 10px}.readout{grid-template-columns:1fr 1fr}canvas{height:330px}
+ .key{gap:9px;font-size:11px}.title{margin-bottom:12px}#axis{max-width:185px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <div class="brand">
+ <svg viewBox="0 0 40 32" fill="none" stroke-width="3.6" stroke-linecap="round" aria-hidden="true">
+ <path d="M3 25H10C23 25 15 7 29 7H37" stroke="#60dbbd"/>
+ <path d="M3 16H8C17 16 11 7 20 7M20 25H37" stroke="#84baff"/>
+ </svg>chunkservo</div>
+ <span class="tag" id="tag"></span>
+</div></header>
+<main class="wrap">
+ <div class="title"><h1>Reference replay</h1><label class="label">Joint<select id="axis"></select></label></div>
+ <div class="stats">
+  <div><span class="label">Chunks accepted</span><b id="accepted" class="good"></b></div>
+  <div><span class="label">Chunks rejected</span><b id="reject"></b></div>
+  <div><span class="label">Elapsed rows skipped</span><b id="skipped"></b></div>
+  <div><span class="label">Final hold starts</span><b id="rest"></b></div>
+ </div>
+ <div class="grid">
+  <section class="box chart">
+   <div class="bar"><h2>Joint position</h2><div class="key">
+    <span><i></i>Reference</span><span><i class="raw"></i>Raw target</span>
+    <span><i class="hold"></i>Hold</span><span><i class="drop"></i>Rejected</span>
+   </div></div>
+   <canvas id="plot" aria-label="Joint positions and signed velocity, acceleration and jerk as fractions of their respective bounds"></canvas>
+   <div class="controls">
+    <button id="play">▶ Play</button>
+    <input id="timeline" type="range" min="0" step="1" value="0" aria-label="Replay time">
+    <span id="clock"></span>
+   </div>
+   <div class="readout">
+    <div><span>Position</span><b id="position"></b></div>
+    <div><span>Velocity / limit</span><b id="v"></b></div>
+    <div><span>Accel / limit</span><b id="a"></b></div>
+    <div><span>Jerk / limit</span><b id="j"></b></div>
+   </div>
+  </section>
+  <aside class="box">
+   <div class="bar"><h2>Packet log</h2><span id="count"></span></div>
+   <div id="events" role="group" aria-label="Inspect a packet"></div>
+   <section class="detail" aria-live="polite">
+    <h2 id="decision"></h2>
+    <div class="row"><span>Observation</span><span id="obs"></span></div>
+    <div class="row"><span>Proposed splice</span><span id="splice"></span></div>
+    <div class="row"><span>Active hold starts</span><span id="hold"></span></div>
+    <div class="row"><span>Peak waypoint error</span><span id="err"></span></div>
+    <div id="reason"></div>
+   </section>
+  </aside>
+ </div>
+ <footer>Raw targets interpolate the latest accepted chunk on its original clock. Shading marks the terminal hold. The lower curves show signed fractions of each limit at the sampled times. Positions and errors use the input joint units. This replay describes commands only. It cannot establish physical stopping or collision clearance.</footer>
+</main>
+<script type="application/json" id="data">%%DATA%%</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const data=JSON.parse($('data').textContent), stats=data.summary, times=data.time;
+const last=times.length-1, canvas=$('plot'), ctx=canvas.getContext('2d');
+const set=(id,x)=>$(id).textContent=x;
+const sec=n=>n.toFixed(3)+' s';
+const reasons={
+ accepted:'The new curve takes over at its scheduled splice.',
+ out_of_order:'A newer or identical observation has already been accepted.',
+ stale:'The observation would be too old at the splice.',
+ expired:'Every requested time has passed.',
+ short_horizon:'Fewer than three knot intervals remain.',
+ no_waypoints:'No target falls in the available interval.',
+ late_commit:'The result became available after the planned splice.',
+ tracking_error:'A retained target exceeded the configured error tolerance.',
+ superseded:'A different plan became active during preparation.',
+ solve_failed:'A solution was unavailable. The previous plan is intact.',
+ envelope_failed:'The derivative or position check failed.'
+};
+set('tag',stats.hz+' Hz  /  '+data.axes.length+(data.axes.length===1?' axis':' axes'));
+set('accepted',stats.accepted+' / '+stats.packets);set('reject',stats.rejected);
+if(stats.rejected) $('reject').className='bad';
+set('rest',sec(stats.final_rest_at));set('skipped',stats.skipped);
+set('count',stats.packets+' decisions');
+$('timeline').max=last;
+data.axes.forEach((a,i)=>$('axis').add(new Option(a,i)));
+let tick=0, axis=0, active=-1, playing=false, epoch=0;
+const fraction=(i,k)=>data[['v','a','jerk'][k]][i][axis]/data.limits[k][axis];
+const btns=data.updates.map((e,i)=>{
+ const b=document.createElement('button');b.className='event';
+ for(const [el,cls,txt] of [['span','id','#'+String(e.packet).padStart(2,'0')],['b',e.accepted?'good':'bad',e.reason.replaceAll('_',' ')],['time','',sec(e.ready_at)]]){
+  const node=document.createElement(el);node.className=cls;node.textContent=txt;b.append(node);
+ }
+ b.onclick=()=>{stop();seek(Math.ceil((e.ready_at-times[0])*stats.hz),i)};
+ $('events').append(b);return b;
+});
+function inspect(i) {
+ if(active>=0)btns[active].classList.remove('selected');active=i;
+ if(i<0){set('decision','Initial hold');['obs','splice','hold','err','reason'].forEach(id=>set(id,'—'));return;}
+ const e=data.updates[i];btns[i].classList.add('selected');
+ const list=$('events'), packet=btns[i].getBoundingClientRect(), bounds=list.getBoundingClientRect();
+ if(packet.bottom>bounds.bottom) list.scrollTop+=packet.bottom-bounds.bottom;
+ else if(packet.top<bounds.top) list.scrollTop-=bounds.top-packet.top;
+ set('decision','Packet '+e.packet+' · '+e.reason.replaceAll('_',' '));
+ set('obs',sec(e.observed_at)); set('splice',sec(e.splice)); set('hold',sec(e.rest_at));
+ set('err',e.peak_error?e.peak_error[axis].toPrecision(4):'—');
+ set('reason',reasons[e.reason]||'The previous plan is intact.');
+}
+const L=49,R=10;
+function draw() {
+ const w=canvas.clientWidth,h=canvas.clientHeight,ratio=devicePixelRatio||1;
+ if(w<=L+R)return;
+ canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+ ctx.scale(ratio,ratio);ctx.font='11px ui-monospace,monospace';ctx.lineJoin='round';
+ const x=t=>L+(w-L-R)*(t-times[0])/(times[last]-times[0]);
+ const top=16,bottom=h-137;
+ let min=Infinity,max=-Infinity;
+ for(let i=0;i<=last;i++){min=Math.min(min,data.q[i][axis],data.raw[i][axis]);max=Math.max(max,data.q[i][axis],data.raw[i][axis])}
+ let pad=(max-min||.1)*.09;min-=pad;max+=pad;
+ if(min<0&&max>0){
+   let r=Math.max(-min,max),s=Math.pow(10,Math.floor(Math.log10(r)));
+   max=Math.ceil(r/s*2)*s/2;min=-max;
+ }
+ const y=p=>top+(max-p)*(bottom-top)/(max-min);
+ const line=(x1,y1,x2,y2,color,dash=[],lw=1)=>{
+  ctx.beginPath();ctx.strokeStyle=color;ctx.setLineDash(dash);ctx.lineWidth=lw;ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+ };
+ const text=(s,x,y,color='#617187',align='right')=>{
+  ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(s,x,y);
+ };
+ for(let i=0;i<=last;i++)if(data.holding[i]){
+   let j=i;while(j<last&&data.holding[j+1])j++;
+   ctx.fillStyle='#e1f5ef';ctx.fillRect(x(times[i]),top,x(times[Math.min(j+1,last)])-x(times[i]),bottom-top);i=j;
+ }
+ for(let k=0;k<=4;k++){
+   let v=min+k*(max-min)/4,yy=y(v);
+   line(L,yy,w-R,yy,'#dde5eb');
+   let label=Number(v.toPrecision(3)).toString();
+   if(label.length>6) label=v.toExponential(0);
+   text(label,L-7,yy+4);
+ }
+ const m=w<490?Math.max(2,Math.floor((w-L-R)/73)):8;
+ for(let k=0;k<=m;k++){
+   let t=times[0]+(times[last]-times[0])*k/m,xx=x(t);
+   line(xx,top,xx,h-23,'#e9eff3');
+   text((t-times[0]).toFixed(2)+'s',xx,h-5,'#697d91',k===m?'right':'center');
+ }
+ for(const e of data.updates){
+   let xx=x(e.ready_at);line(xx,top,xx,bottom,e.accepted?'#cbdae4':'#f3c1ab',[3,4]);
+   if(!e.accepted){ctx.save();ctx.translate(xx,top-4);ctx.rotate(Math.PI/4);ctx.fillStyle='#e27343';ctx.fillRect(-4,-4,8,8);ctx.restore()}
+ }
+ const curve=(fn,color,dash,lw)=>{
+   ctx.strokeStyle=color;ctx.setLineDash(dash);ctx.lineWidth=lw;ctx.beginPath();
+   for(let i=0;i<=last;i++)ctx.lineTo(x(times[i]),fn(i));
+   ctx.stroke();
+ };
+ curve(i=>y(data.raw[i][axis]),'#6b7f98',[5,3],1.65);
+ curve(i=>y(data.q[i][axis]),'#1765c1',[],2.5);
+ let x0=x(times[tick]);
+ for(let k=0;k<3;k++){
+   const col=['#17746e','#7752b1','#996125'][k], mid=bottom+24+36*k;
+   for(const dy of [-14,14])line(L,mid+dy,w-R,mid+dy,'#e7edf3');
+   line(L,mid,w-R,mid,'#c6d3df',[3,4]);
+   text(['vel','acc','jerk'][k],L-8,mid+4,col);
+   curve(i=>mid-13*fraction(i,k),col,[],1.45);
+ }
+ line(x0,top,x0,h-25,'#203d57',[],1.2);
+ ctx.fillStyle='#1765c1';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x0,y(data.q[tick][axis]),5,0,2*Math.PI);ctx.fill();ctx.stroke();
+}
+function seek(t,packet) {
+ tick=Math.max(0,Math.min(last,Math.round(t)));$('timeline').value=tick;
+ set('clock',sec(times[tick]));set('position',data.q[tick][axis].toFixed(4));
+ ['v','a','j'].forEach((id,k)=>set(id,(100*fraction(tick,k)).toFixed(1)+'%'));
+ if(packet===undefined){packet=-1;while(packet+1<data.updates.length&&data.updates[packet+1].ready_at<=times[tick])packet++}
+ inspect(packet);draw();
+}
+function stop(){playing=false;set('play','▶ Play')}
+function frame(now) {
+ if(!playing)return;
+ seek((now-epoch)/1000*stats.hz);
+ if(tick===last)stop();else requestAnimationFrame(frame);
+}
+$('play').onclick=()=>{if(playing){stop();return}
+ if(tick===last)seek(0);playing=true;epoch=performance.now()-1000*tick/stats.hz;set('play','Ⅱ Pause');requestAnimationFrame(frame)};
+$('timeline').oninput=e=>{stop();seek(e.target.value)};
+$('axis').onchange=e=>{axis=Number(e.target.value);seek(tick,active)};
+canvas.onclick=e=>{stop();seek(last*(e.clientX-canvas.getBoundingClientRect().left-L)/(canvas.clientWidth-L-R))};
+new ResizeObserver(draw).observe(canvas);
+const inspectAt=Math.max(0,data.updates.findIndex(e=>e.reason==='late_commit'));
+seek(Math.ceil((data.updates[inspectAt].ready_at-times[0])*stats.hz),inspectAt);
+</script>
+</body>
+</html>

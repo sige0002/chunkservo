@@ -1,0 +1,52 @@
+name: Continuous checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12", "3.14"]
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build and install the distributed wheel
+        run: |
+          python -m pip install build
+          python -m build
+          python -m pip install dist/*.whl pytest scipy
+      - name: Test wheel and standalone C++17 sampler
+        run: |
+          c++ --version
+          python -m pytest -q
+          python examples/bridge.py
+          chunkservo demo --out out
+          chunkservo replay out/trace.json --out replay
+          cmp out/reference.csv replay/reference.csv
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -I"$(chunkservo include)" examples/sample.cpp -o sample
+          python examples/native.py | ./sample > native.txt
+          test -s native.txt
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install ruff==0.17.8
+          ruff check .
+          ruff format --check .

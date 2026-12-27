@@ -1,0 +1,692 @@
+{
+  "revision": "6ab71e03e3e7093163ce6115264647237b0b9332",
+  "results": {
+    "min_jerk": {
+      "setting": [
+        "min_jerk",
+        3,
+        0.1
+      ],
+      "overall": {
+        "latent_mrad": 24.5709578,
+        "latest_mrad": 9.38269231,
+        "rms_jerk": 3440.9065389,
+        "max_ratio": 861.39709703,
+        "violating_ticks": 11706,
+        "moved_after_deadline": 0,
+        "post_deadline_mrad": 0.0
+      },
+      "per_kind": {
+        "clean": {
+          "latent_mrad": 1.80541438,
+          "latest_mrad": 1.72001059,
+          "rms_jerk": 985.01266991,
+          "max_ratio": 181.35878898,
+          "violating_ticks": 4186,
+          "moved_after_deadline": 0,
+          "post_deadline_mrad": 0.0
+        },
+        "revised": {
+          "latent_mrad": 16.74027567,
+          "latest_mrad": 7.22344985,
+          "rms_jerk": 2458.92763312,
+          "max_ratio": 182.79542333,
+          "violating_ticks": 4200,
+          "moved_after_deadline": 0,
+          "post_deadline_mrad": 0.0
+        },
+        "lost": {
+          "latent_mrad": 39.0857973,
+          "latest_mrad": 14.4557283,
+          "rms_jerk": 5338.81432188,
+          "max_ratio": 861.39709703,
+          "violating_ticks": 3320,
+          "moved_after_deadline": 0,
+          "post_deadline_mrad": 0.0
+        }
+      },
+      "grid": [
+        {
+          "setting": [
+            "min_jerk",
+            3,
+            -1.0
+          ],
+          "calibration": {
+            "latent_mrad": 46.4400806,
+            "latest_mrad": 42.51717229,
+            "rms_jerk": 866.82325218,
+            "max_ratio": 178.89499563,
+            "violating_ticks": 517,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            3,
+            0.1
+          ],
+          "calibration": {
+            "latent_mrad": 27.44289467,
+            "latest_mrad": 10.42007571,
+            "rms_jerk": 3866.19651801,
+            "max_ratio": 951.1470013,
+            "violating_ticks": 1755,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            3,
+            0.2
+          ],
+          "calibration": {
+            "latent_mrad": 29.72791611,
+            "latest_mrad": 17.11227794,
+            "rms_jerk": 1177.41202805,
+            "max_ratio": 205.67985292,
+            "violating_ticks": 2886,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            3,
+            0.4
+          ],
+          "calibration": {
+            "latent_mrad": 34.43951409,
+            "latest_mrad": 26.36769238,
+            "rms_jerk": 907.38572945,
+            "max_ratio": 178.89499563,
+            "violating_ticks": 1398,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            3,
+            0.6
+          ],
+          "calibration": {
+            "latent_mrad": 39.53263597,
+            "latest_mrad": 33.93831384,
+            "rms_jerk": 868.94788215,
+            "max_ratio": 178.89499563,
+            "violating_ticks": 746,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            3,
+            0.8
+          ],
+          "calibration": {
+            "latent_mrad": 44.97995935,
+            "latest_mrad": 40.79513238,
+            "rms_jerk": 866.6382713,
+            "max_ratio": 178.74160491,
+            "violating_ticks": 569,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            3,
+            1.0
+          ],
+          "calibration": {
+            "latent_mrad": 46.39550202,
+            "latest_mrad": 42.52892202,
+            "rms_jerk": 866.44541135,
+            "max_ratio": 178.7652091,
+            "violating_ticks": 503,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            5,
+            -1.0
+          ],
+          "calibration": {
+            "latent_mrad": 46.80402373,
+            "latest_mrad": 42.7343046,
+            "rms_jerk": 852.54351061,
+            "max_ratio": 153.93545473,
+            "violating_ticks": 608,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            5,
+            0.1
+          ],
+          "calibration": {
+            "latent_mrad": 27.45899212,
+            "latest_mrad": 10.28684569,
+            "rms_jerk": 3853.66896691,
+            "max_ratio": 943.98134762,
+            "violating_ticks": 1738,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            5,
+            0.2
+          ],
+          "calibration": {
+            "latent_mrad": 29.75305923,
+            "latest_mrad": 17.08489898,
+            "rms_jerk": 1165.65434284,
+            "max_ratio": 206.32810357,
+            "violating_ticks": 2825,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            5,
+            0.4
+          ],
+          "calibration": {
+            "latent_mrad": 34.46924835,
+            "latest_mrad": 26.36664111,
+            "rms_jerk": 892.61751454,
+            "max_ratio": 154.03011988,
+            "violating_ticks": 1415,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            5,
+            0.6
+          ],
+          "calibration": {
+            "latent_mrad": 39.58647264,
+            "latest_mrad": 33.95078548,
+            "rms_jerk": 853.25002731,
+            "max_ratio": 154.03011988,
+            "violating_ticks": 754,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            5,
+            0.8
+          ],
+          "calibration": {
+            "latent_mrad": 45.19309168,
+            "latest_mrad": 40.91474205,
+            "rms_jerk": 850.81385173,
+            "max_ratio": 154.03011988,
+            "violating_ticks": 589,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            5,
+            1.0
+          ],
+          "calibration": {
+            "latent_mrad": 46.7715903,
+            "latest_mrad": 42.77804429,
+            "rms_jerk": 850.59470317,
+            "max_ratio": 153.9355503,
+            "violating_ticks": 519,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            7,
+            -1.0
+          ],
+          "calibration": {
+            "latent_mrad": 67.80938451,
+            "latest_mrad": 64.53482569,
+            "rms_jerk": 963.93968011,
+            "max_ratio": 178.21829455,
+            "violating_ticks": 1191,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            7,
+            0.1
+          ],
+          "calibration": {
+            "latent_mrad": 27.53815796,
+            "latest_mrad": 10.22960785,
+            "rms_jerk": 3884.37404538,
+            "max_ratio": 955.84690615,
+            "violating_ticks": 1832,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            7,
+            0.2
+          ],
+          "calibration": {
+            "latent_mrad": 29.8349914,
+            "latest_mrad": 17.07685747,
+            "rms_jerk": 1237.80702951,
+            "max_ratio": 208.06538571,
+            "violating_ticks": 2926,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            7,
+            0.4
+          ],
+          "calibration": {
+            "latent_mrad": 34.58378736,
+            "latest_mrad": 26.42625681,
+            "rms_jerk": 983.3162372,
+            "max_ratio": 177.99538104,
+            "violating_ticks": 1571,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            7,
+            0.6
+          ],
+          "calibration": {
+            "latent_mrad": 39.71896121,
+            "latest_mrad": 34.11264812,
+            "rms_jerk": 947.29595489,
+            "max_ratio": 177.99538104,
+            "violating_ticks": 870,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            7,
+            0.8
+          ],
+          "calibration": {
+            "latent_mrad": 48.65592443,
+            "latest_mrad": 44.61108319,
+            "rms_jerk": 948.667018,
+            "max_ratio": 177.99538104,
+            "violating_ticks": 717,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "min_jerk",
+            7,
+            1.0
+          ],
+          "calibration": {
+            "latent_mrad": 67.82944455,
+            "latest_mrad": 64.55685965,
+            "rms_jerk": 962.29205153,
+            "max_ratio": 178.21829455,
+            "violating_ticks": 1107,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        }
+      ]
+    },
+    "smooth_velocity": {
+      "setting": [
+        "smooth_velocity",
+        3,
+        [
+          324.0,
+          36.0,
+          36.0,
+          0.5
+        ]
+      ],
+      "overall": {
+        "latent_mrad": 35.20580817,
+        "latest_mrad": 29.59681611,
+        "rms_jerk": 859.00163535,
+        "max_ratio": 193.05470552,
+        "violating_ticks": 9904,
+        "moved_after_deadline": 0,
+        "post_deadline_mrad": 0.0
+      },
+      "per_kind": {
+        "clean": {
+          "latent_mrad": 6.93195141,
+          "latest_mrad": 7.10815484,
+          "rms_jerk": 750.80375236,
+          "max_ratio": 184.98874061,
+          "violating_ticks": 2475,
+          "moved_after_deadline": 0,
+          "post_deadline_mrad": 0.0
+        },
+        "revised": {
+          "latent_mrad": 15.13572274,
+          "latest_mrad": 15.23399977,
+          "rms_jerk": 739.01798567,
+          "max_ratio": 186.21483277,
+          "violating_ticks": 3869,
+          "moved_after_deadline": 0,
+          "post_deadline_mrad": 0.0
+        },
+        "lost": {
+          "latent_mrad": 58.66178256,
+          "latest_mrad": 48.42844161,
+          "rms_jerk": 1050.6177092,
+          "max_ratio": 193.05470552,
+          "violating_ticks": 3560,
+          "moved_after_deadline": 0,
+          "post_deadline_mrad": 0.0
+        }
+      },
+      "grid": [
+        {
+          "setting": [
+            "smooth_velocity",
+            3,
+            [
+              10.0,
+              4.0,
+              2.5,
+              0.3
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 113.08681519,
+            "latest_mrad": 109.71392474,
+            "rms_jerk": 687.6076205,
+            "max_ratio": 103.88039013,
+            "violating_ticks": 462,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            3,
+            [
+              36.0,
+              12.0,
+              12.0,
+              1.0
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 49.65539275,
+            "latest_mrad": 46.01999261,
+            "rms_jerk": 969.5905524,
+            "max_ratio": 189.96863764,
+            "violating_ticks": 475,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            3,
+            [
+              100.0,
+              20.0,
+              20.0,
+              1.0
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 41.95032872,
+            "latest_mrad": 37.03700483,
+            "rms_jerk": 967.33754003,
+            "max_ratio": 187.0474805,
+            "violating_ticks": 638,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            3,
+            [
+              324.0,
+              36.0,
+              36.0,
+              0.5
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 40.64100268,
+            "latest_mrad": 34.31554661,
+            "rms_jerk": 962.51440943,
+            "max_ratio": 184.17551905,
+            "violating_ticks": 1495,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            5,
+            [
+              10.0,
+              4.0,
+              2.5,
+              0.3
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 113.77299549,
+            "latest_mrad": 110.4279606,
+            "rms_jerk": 689.26772236,
+            "max_ratio": 98.44018034,
+            "violating_ticks": 448,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            5,
+            [
+              36.0,
+              12.0,
+              12.0,
+              1.0
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 50.10167677,
+            "latest_mrad": 46.45545208,
+            "rms_jerk": 956.06557485,
+            "max_ratio": 157.75174557,
+            "violating_ticks": 480,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            5,
+            [
+              100.0,
+              20.0,
+              20.0,
+              1.0
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 42.14638738,
+            "latest_mrad": 37.22434063,
+            "rms_jerk": 952.83106595,
+            "max_ratio": 154.69173376,
+            "violating_ticks": 646,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            5,
+            [
+              324.0,
+              36.0,
+              36.0,
+              0.5
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 40.8616385,
+            "latest_mrad": 34.58042748,
+            "rms_jerk": 945.48612423,
+            "max_ratio": 155.87492234,
+            "violating_ticks": 1489,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            7,
+            [
+              10.0,
+              4.0,
+              2.5,
+              0.3
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 114.02045394,
+            "latest_mrad": 110.65269344,
+            "rms_jerk": 702.70357709,
+            "max_ratio": 106.83209065,
+            "violating_ticks": 495,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            7,
+            [
+              36.0,
+              12.0,
+              12.0,
+              1.0
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 50.22816195,
+            "latest_mrad": 46.4815303,
+            "rms_jerk": 1001.03508878,
+            "max_ratio": 180.26153282,
+            "violating_ticks": 607,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            7,
+            [
+              100.0,
+              20.0,
+              20.0,
+              1.0
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 42.29042486,
+            "latest_mrad": 37.29623512,
+            "rms_jerk": 998.03525821,
+            "max_ratio": 177.96028371,
+            "violating_ticks": 854,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        },
+        {
+          "setting": [
+            "smooth_velocity",
+            7,
+            [
+              324.0,
+              36.0,
+              36.0,
+              0.5
+            ]
+          ],
+          "calibration": {
+            "latent_mrad": 40.90222177,
+            "latest_mrad": 34.61532239,
+            "rms_jerk": 975.00319511,
+            "max_ratio": 173.61761396,
+            "violating_ticks": 1633,
+            "moved_after_deadline": 0,
+            "post_deadline_mrad": 0.0
+          }
+        }
+      ]
+    }
+  }
+}

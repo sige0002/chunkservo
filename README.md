@@ -1,6 +1,52 @@
 # Chunkservo
 
-**Can a smooth trajectory follow your policy's targets on time?** Give Chunkservo a joint-position CSV or a local LeRobot episode. Find the rows that force a large speed, acceleration or jerk. With software limits, get a lower bound on the duration and an explicit curve you can check independently.
+**Try a different handoff between two robot predictions.** Compare it against the blend you already use, directly on policy arrays. Leave the remaining targets on their original ticks. Inspect which commands would change before replacing anything in your queue.
+
+[**Explore real ACT predictions**](https://sige0002.github.io/chunkservo/handoff.html) · [Handoff API](docs/handoff.md) · [Benchmarks](benchmarks/handoff/README.md) · [日本語](docs/ja.md)
+
+[![Inspect a queue switch, the original and revised positions and changes in discrete command differences](docs/handoff.png)](https://sige0002.github.io/chunkservo/handoff.html)
+
+## Try a five-tick switch
+
+```sh
+python -m pip install git+https://github.com/sige0002/chunkservo
+```
+
+```python
+import numpy as np
+from chunkservo import handoff
+
+# A small example in position units. Replace with [time, joint] arrays.
+sent = np.zeros((3, 2))  # last committed commands
+pending = np.zeros((10, 2))  # old queue, starting next tick
+incoming = np.tile([0.1, -0.2], (15, 1))
+r = handoff(sent, pending, incoming, skip=5, blend="equal")
+
+print(r.baseline[:5])  # 50 / 50 over the first five ticks
+print(r.commands[:5])  # candidate over those same ticks
+print(r.before.peaks, r.after.peaks)  # peak step, second and third differences
+```
+
+Already have an aligned blend? Call `refine_handoff(sent, blended[:5], targets)`. Use `axes` to exclude grippers, `dtype=np.float32` to check rounded commands and `mode="relative"` or `mode="delta"` with a fixed observation anchor when decoding offsets. [Input conventions and checks](docs/handoff.md)
+
+**What changes?** Every edited coordinate lies between its original blend and the new target. The library checks that each axis's largest first, second and third differences across the switch do not grow. It can keep the original. These are local comparisons of discrete positions on a uniform clock. They require no motor limits, URDF, logs or model access.
+
+**What changed on trained ACT predictions?** The table shows paired medians over switches, each time comparing the proposal with and without refinement. Negative values mean smaller peaks or smaller RMS distance to the new prediction.
+
+| Input | Original proposal | Peak step | Peak third difference | Prediction error |
+| --- | --- | ---: | ---: | ---: |
+| SO recordings, 427 switches | Linear | −7.7% | −11.5% | −21.0% |
+| OpenArm simulation, 188 switches | Linear | −10.2% | −10.8% | −19.3% |
+| SO recordings | Open-RAIL minimum-jerk fuser | −13.2% | ≈ 0% | −22.4% |
+| OpenArm simulation | Open-RAIL minimum-jerk fuser | −16.3% | ≈ 0% | −22.2% |
+
+A separate squared-jerk optimization achieved smaller RMS third differences. [Inputs, stronger controls, timing and failure cases](benchmarks/handoff/README.md)
+
+**Check the task before deployment.** With LeRobot’s equal blend, closed-loop ALOHA success stayed at 2/20 with 25-tick queries and went from 8/20 to 7/20 with 90-tick queries. At 25 ticks, simulated joint steps grew even as command steps shrank. [Inspect the lost success](https://sige0002.github.io/chunkservo/handoff.html#seed=35&stride=90). Start by comparing without publishing the candidate. This package checks neither hardware nor collisions.
+
+## Can a smooth trajectory follow the targets on time?
+
+Give Chunkservo a joint-position CSV or a local LeRobot episode. Find the rows that force a large speed, acceleration or jerk. With software limits, get a lower bound on the duration and an explicit curve you can check independently.
 
 [**Inspect a real OpenArm target**](https://sige0002.github.io/chunkservo/requirements.html#at=4.8&axis=0&quantity=jerk) · [Delay replay](https://sige0002.github.io/chunkservo/delay.html) · [Outage simulator](https://sige0002.github.io/chunkservo/) · [日本語](docs/ja.md)
 
@@ -99,7 +145,7 @@ reply = {"actions": np.zeros((31, 14))}  # Replace with a decoded policy reply.
 q = joint_positions(reply, key="actions", width=14, axes=[*range(6), *range(7, 13)])
 ```
 
-Use **absolute joint targets** in the same units as the planner. The adapter preserves every row and checks the layout. Your policy still owns denormalization and action decoding. [Named axes, LeRobot ACT and Diffusion, and openpi examples](docs/integration.md#select-joint-columns)
+Use **absolute joint targets** in the same units as the planner. The adapter preserves every row and checks the layout. Use [decode_actions](docs/handoff.md#relative-and-incremental-actions) after denormalization for relative or incremental positions. [Named axes, LeRobot ACT and Diffusion, and openpi examples](docs/integration.md#select-joint-columns)
 
 We replayed **330 episodes outside ALOHA** across five, seven and fourteen joint axes. Compared with our filtered per-axis Ruckig endpoint adapter, Chunkservo target mode had lower RMS tick-averaged jerk on **330/330** episodes and lower path RMSE on **210/330**. The Ruckig adapter reached more targets at rest, **657/660 versus 655/660**. [OpenArm and SO results, failures and reproduction](docs/multi-robot.md)
 
@@ -126,7 +172,7 @@ A policy may return 31 joint positions at 50 Hz after 100 ms of inference. The f
 
 Chunkservo keeps the original clock, skips elapsed rows and fits a cubic spline to the remaining targets. Each new curve inherits the active position, velocity and acceleration. Every accepted curve has a constant tail by the earlier of the last waypoint and the configured observation horizon. If inference stalls, the existing plan already includes that tail. All joints share the same clock and update together.
 
-Use it after an ACT, diffusion or VLA policy returns **absolute joint positions**. Convert deltas or normalized actions first. Keep discrete gripper commands separate. Your controller still owns actual tracking, collision checks and hardware protection.
+Use it after an ACT, diffusion or VLA policy returns **absolute joint positions**. Decode any deltas and normalized actions first. Keep discrete gripper commands separate. Your controller still owns actual tracking, collision checks and hardware protection.
 
 ## Try your own array
 
@@ -174,4 +220,4 @@ Edit the example packets or load a [custom JSON trace](docs/integration.md#repla
 
 **Alpha · MIT · Python 3.10+**. The Python planner uses NumPy and [DAQP](https://github.com/darnstrom/daqp). The C++17 sampler uses fixed storage and only the standard library. [Tests and timing](docs/benchmarks.md#check-the-implementation) cover spline evaluation, the native header, deadline handling and a separate numerical optimizer.
 
-This library assumes a stationary initial reference and a shared monotonic clock. It does not estimate physical braking, validate effort or collision limits, monitor tracking errors or issue drive commands. A stopped reference cannot support an unpowered arm. Verify the downstream controller, interpolation and independent protections separately.
+The continuous planner assumes a stationary initial reference and a shared monotonic clock. It does not estimate physical braking, validate effort or collision limits, monitor tracking errors or issue drive commands. A stopped reference cannot support an unpowered arm. Verify the downstream controller, interpolation and independent protections separately.

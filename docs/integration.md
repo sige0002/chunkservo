@@ -1,5 +1,7 @@
 # Connect a policy to a reference sampler
 
+For a comparison directly on pending positions, including relative actions and sequential deltas, see [the handoff API](handoff.md). The continuous planner below uses absolute positions and software limits.
+
 A planner owns one fixed joint order and one clock. Start it while the reference is stationary, with `q0` set to that reference. For two arms, concatenate the joint targets into one row per time. Both arms then share one splice and one resting time. A failed axis rejects the whole candidate.
 
 ## Input contract

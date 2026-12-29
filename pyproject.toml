@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chunkservo"
-version = "0.4.0"
-description = "Turn delayed robot action chunks into continuous joint references with a planned stopping time."
+version = "0.5.0"
+description = "Inspect policy handoffs, revise overlapping positions and plan continuous joint references."
 requires-python = ">=3.10"
 readme = "README.md"
 license = "MIT"

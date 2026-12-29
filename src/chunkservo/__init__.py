@@ -1,12 +1,13 @@
-"""Clock-aware, bounded joint-reference splines for action chunks."""
+"""Inspect, blend and plan joint references for action chunks."""
 
 from pathlib import Path
 
-from .actions import joint_positions
+from .actions import decode_actions, joint_positions
 from .certificates import verify_bound, verify_time_scale
 from .check import check_report
 from .compare import DelayComparison
 from .construct import checked_spline, verify_curve
+from .handoff import Handoff, HandoffStats, handoff, refine_handoff
 from .planner import Candidate, Planner, Update
 from .replay import Timeline
 from .requirements import motion_requirements
@@ -22,6 +23,8 @@ __all__ = [
     "Candidate",
     "DelayComparison",
     "Envelope",
+    "Handoff",
+    "HandoffStats",
     "Limits",
     "Plan",
     "Planner",
@@ -30,9 +33,12 @@ __all__ = [
     "Update",
     "check_report",
     "checked_spline",
+    "decode_actions",
     "get_include",
+    "handoff",
     "joint_positions",
     "motion_requirements",
+    "refine_handoff",
     "verify_bound",
     "verify_curve",
     "verify_time_scale",

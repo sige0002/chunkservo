@@ -40,3 +40,5 @@ for (const [key, r] of Object.entries(data)) {
 }
 assert.ok(failedTargets > 0 && failedTargets < 42);
 console.log("42 synthetic scenarios checked with four methods.");
+
+require("./check_handoff.js");

@@ -1,6 +1,6 @@
 # How much does revising a blend help?
 
-[Interactive ACT replay](https://sige0002.github.io/chunkservo/handoff.html) · [API and objective](../../docs/handoff.md) · [All scores](results.json) · [80 simulator outcomes](trials.jsonl)
+[Interactive ACT replay](https://sige0002.github.io/chunkservo/handoff.html) · [API and objective](../../docs/handoff.md) · [Main scores](results.json) · [Duration controls](duration.md) · [80 simulator outcomes](trials.jsonl)
 
 **For a fixed switch, the clearest gain was smaller deviation from the new prediction while keeping the original peak budgets.** In the SO recordings, revising a five-tick linear blend reduced this deviation by more than 1% in all 427 comparisons. Simply moving each axis the same fraction toward its target over the whole window did so in 273. The corresponding OpenArm counts were 188 and 158 out of 188. A separate squared-jerk optimizer achieved smaller RMS third differences. In closed loop, one of the 40 paired trials changed from success to failure.
 
@@ -20,6 +20,8 @@ Every 25 ticks we form a new prediction. It becomes available five ticks later, 
 
 ## Paired changes
 
+The tables and simulator trials here use the default settings. The [per-axis RMS comparison](rms.md) measures `limit_rms_d3=True` separately. For the 6Δt OpenArm proposal, this option changed the median RMS Δ³ result from +0.61% to −7.61%. The median policy error reduction went from 13.71% to 13.40%. The [numerical sensitivity check](sensitivity.md) shows how changing the arithmetic order can alter a whole axis.
+
 Each cell is **100 × (median of revised / original over switches − 1)** in percent. Negative means smaller. A switch's peak is taken over the tested ticks and all selected axes. The three differences are measured per tick, without continuous interpolation. RMS values use every selected coordinate across the corresponding rows. Policy error measures distance from the latest prediction. Demo error measures distance from the stored action actually used by the demonstrator or simulator at that tick. Neither measures real tracking error.
 
 | Source | Original proposal | Peak step | Peak Δ² | Peak Δ³ | RMS Δ³ | Policy error | Demo error |
@@ -27,15 +29,20 @@ Each cell is **100 × (median of revised / original over switches − 1)** in pe
 | SO | Linear | -7.7% | -12.2% | -11.5% | -20.0% | -21.0% | +0.4% |
 | SO | 50 / 50 | -6.6% | -12.0% | -25.8% | -28.0% | -49.1% | +2.6% |
 | SO | Quintic | -15.2% | -18.5% | -10.6% | -20.5% | -26.5% | -1.2% |
-| SO | Open-RAIL | -13.2% | -20.3% | ≈ 0% | -2.9% | -22.4% | -3.4% |
+| SO | Open-RAIL, 7Δt | -13.2% | -20.3% | 0% | -2.9% | -22.4% | -3.4% |
+| SO | Analytic, 6Δt | -6.4% | -11.0% | 0% | +0.8% | -15.9% | -2.0% |
 | OpenArm | Linear | -10.2% | -9.1% | -10.8% | -25.1% | -19.3% | -0.6% |
 | OpenArm | 50 / 50 | -2.9% | -5.2% | -25.2% | -31.0% | -49.5% | +1.3% |
 | OpenArm | Quintic | -14.7% | -17.3% | -14.9% | -27.5% | -23.1% | -1.7% |
-| OpenArm | Open-RAIL | -16.3% | -25.4% | ≈ 0% | -5.5% | -22.2% | -6.1% |
+| OpenArm | Open-RAIL, 7Δt | -16.3% | -25.4% | 0% | -5.5% | -22.2% | -6.1% |
+| OpenArm | Analytic, 6Δt | -5.2% | -16.3% | 0% | +0.6% | -13.7% | -3.2% |
 | ALOHA | Linear | -3.8% | -8.9% | -2.9% | -20.0% | -14.0% | — |
 | ALOHA | 50 / 50 | ≈ 0% | ≈ 0% | -22.6% | -22.0% | -44.8% | — |
 | ALOHA | Quintic | -9.1% | -9.1% | -8.5% | -9.7% | -19.0% | — |
-| ALOHA | Open-RAIL | -21.5% | -37.1% | ≈ 0% | -5.6% | -23.1% | — |
+| ALOHA | Open-RAIL, 7Δt | -21.5% | -37.1% | ≈ 0% | -5.6% | -23.1% | — |
+| ALOHA | Analytic, 6Δt | -7.4% | -18.7% | 0% | -0.3% | -16.8% | — |
+
+**Seven samples span six intervals.** We also solved the quintic at the elapsed duration, keeping the same endpoint estimates, normalized sampling grid and final blend. Changing that duration alone reduced the peak step by 8.7% on SO and 10.5% on OpenArm. Applying Chunkservo to this proposal yielded smaller step improvements, and RMS Δ³ increased on both sources. [Equations, three window lengths, three delays and alternative optimizers](duration.md) · [All paired comparisons](duration.csv)
 
 The library remeasures the samples before returning them. A higher peak on any one axis reverts that axis. A peak can tie even if the average decreases. An individual tick, the RMS of the differences or the distance from the actual demonstration can get worse. For example, the revised linear blend raised SO RMS Δ³ by more than 1% at 27 switches. The [browser](https://sige0002.github.io/chunkservo/handoff.html) lets you inspect increases, ties and reductions on ALOHA.
 
@@ -53,6 +60,8 @@ We tested stronger alternatives on the same five editable rows as the linear ble
 | SO | Revised linear | 2.195 | 1.923 | 3.497 | 1.111 | 0.997 | 2.988 |
 | SO | Open-RAIL | 3.358 | 1.861 | 2.717 | 0.862 | 1.875 | 3.185 |
 | SO | Revised Open-RAIL | 2.749 | 1.434 | 2.640 | 0.853 | 1.396 | 3.086 |
+| SO | Analytic, 6Δt | 3.082 | 1.683 | 2.705 | 0.802 | 1.744 | 3.174 |
+| SO | Revised analytic | 2.755 | 1.398 | 2.560 | 0.848 | 1.425 | 3.068 |
 | OpenArm | Cut | 65.918 | 70.721 | 131.236 | 30.369 | 0.000 | 30.307 |
 | OpenArm | Linear | 33.350 | 32.678 | 57.905 | 16.427 | 16.044 | 30.778 |
 | OpenArm | Line search | 31.633 | 30.776 | 53.798 | 15.575 | 14.151 | 30.371 |
@@ -61,6 +70,8 @@ We tested stronger alternatives on the same five editable rows as the linear ble
 | OpenArm | Revised linear | 27.649 | 25.038 | 44.530 | 11.672 | 12.272 | 30.108 |
 | OpenArm | Open-RAIL | 40.248 | 23.984 | 33.349 | 8.849 | 24.291 | 34.703 |
 | OpenArm | Revised Open-RAIL | 33.250 | 16.802 | 32.110 | 8.191 | 17.709 | 32.234 |
+| OpenArm | Analytic, 6Δt | 38.438 | 20.871 | 31.683 | 8.127 | 21.999 | 34.013 |
+| OpenArm | Revised analytic | 33.563 | 17.483 | 30.320 | 8.129 | 18.575 | 32.515 |
 
 - **Cut** replaces the queue immediately. Its policy error is zero by construction. On SO the peak step more than doubled in some cases.
 - **Linear** gives the new prediction weights 1/6 to 5/6. **Line search** takes the largest feasible fraction of the full correction independently per axis, using the same fraction on that axis at all five ticks.
@@ -68,6 +79,7 @@ We tested stronger alternatives on the same five editable rows as the linear ble
 - **Revised linear** applies Chunkservo to the linear blend. Its objective rewards smaller worst steps, second and third differences and closer tracking at once. See the [mathematics and fallback rules](../../docs/handoff.md#computation).
 - **50 / 50** implements the arithmetic of [LeRobot aligned blending](https://github.com/huggingface/lerobot/blob/v0.7.1/src/lerobot/inference/execution.py#L539-L581) on the already aligned overlap. **Quintic** applies a smoothstep profile to the linear weights. Both use the same five ticks. The simulation below also exercises the installed LeRobot queue.
 - **Open-RAIL** runs the upstream [minimum-jerk inter-chunk fuser](https://github.com/CMCC-TAO/open-rail/blob/6ab71e03e3e7093163ce6115264647237b0b9332/client/core/inter_chunk_fuser.py). We use simulation mode, adaptive factor 1 and seven transition rows, because the first reproduces the previous command and the last equals the new packet. Five positions are therefore editable. Inherited derivatives use backward differences. Incoming estimates use NumPy gradients at the native rate. We verify the boundary rows. Only position samples are compared. We do not run the full pipeline or evaluate the original [VLA-RAIL paper](https://arxiv.org/abs/2512.24673). The revised variant applies Chunkservo to this fuser's output, leaving the rest of the new prediction unchanged.
+- **Analytic, 6Δt** uses the elapsed duration for the endpoint derivative scaling. It is a separate [benchmark implementation](duration.py). With this proposal, the squared Δ³ + tracking control produced lower RMS Δ³ and lower policy error than Chunkservo across all three sources by median paired ratios. Chunkservo reduced the peak second difference relative to that control on SO and OpenArm.
 
 ### Rounding and timing
 
@@ -105,6 +117,8 @@ Run from the repository root. The included ALOHA recording, the saved trial summ
 ```sh
 python -m pip install .
 python benchmarks/handoff/evaluate.py --simulation benchmarks/handoff/trials.jsonl
+python benchmarks/handoff/rms.py
+python benchmarks/handoff/sensitivity.py
 python web/build_handoff.py
 node web/check.js
 ```
@@ -127,6 +141,12 @@ do
 done
 python benchmarks/handoff/evaluate.py --cache "$cache" --rail "$rail" \
   --simulation benchmarks/handoff/trials.jsonl --rows "$cache/switches.json" > "$cache/results.json"
+python benchmarks/handoff/duration.py --cache "$cache" --rail "$rail" \
+  --rows "$cache/duration.jsonl" > "$cache/duration.csv"
+python benchmarks/handoff/rms.py --cache "$cache" \
+  --rows "$cache/rms.jsonl" > "$cache/rms.csv"
+python benchmarks/handoff/sensitivity.py --cache "$cache" \
+  --rows "$cache/sensitivity.jsonl" > "$cache/sensitivity.csv"
 ```
 
 The optional `--rail` path imports the two upstream files after checking their hashes. Use a clean directory for this external code. For simulator reruns, install the dependencies below and provide a suitable MuJoCo renderer. We used OSMesa on Linux Arm64. This step downloads the ALOHA model through [the pinned loader](../act_record.py).

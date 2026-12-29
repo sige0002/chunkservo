@@ -20,29 +20,38 @@ from chunkservo import handoff
 sent = np.zeros((3, 2))  # last committed commands
 pending = np.zeros((10, 2))  # old queue, starting next tick
 incoming = np.tile([0.1, -0.2], (15, 1))
-r = handoff(sent, pending, incoming, skip=5, blend="equal")
+r = handoff(sent, pending, incoming, skip=5, blend="equal", limit_rms_d3=True)
 
 print(r.baseline[:5])  # 50 / 50 over the first five ticks
 print(r.commands[:5])  # candidate over those same ticks
 print(r.before.peaks, r.after.peaks)  # peak step, second and third differences
+print(r.before.rms_d3, r.after.rms_d3)  # per-axis RMS third differences
 ```
 
-Already have an aligned blend? Call `refine_handoff(sent, blended[:5], targets)`. Use `axes` to exclude grippers, `dtype=np.float32` to check rounded commands and `mode="relative"` or `mode="delta"` with a fixed observation anchor when decoding offsets. [Input conventions and checks](docs/handoff.md)
+Already have an aligned blend? Call `refine_handoff(sent, blended[:5], targets, limit_rms_d3=True)` with absolute positions. For offsets use `handoff` with `mode="relative"` or `mode="delta"` and a fixed observation anchor. Both functions accept `axes` to exclude grippers and `dtype=np.float32` to check rounded commands. [Input conventions and checks](docs/handoff.md)
+
+**For a new integration, start with `limit_rms_d3=True`.** Version 0.6 keeps the earlier default for compatibility. With that default, two equivalent quintic formulas differing by at most 3.56e−14 on SO changed the output by as much as **4.82** in native position units. Rounding can make a whole joint revert to the original blend. With the option, the largest difference on that comparison was 2.56e−13. Other perturbations can still cause a jump. [Reproduce the switches and see remaining failures](benchmarks/handoff/sensitivity.md)
 
 **What changes?** Every edited coordinate lies between its original blend and the new target. The library checks that each axis's largest first, second and third differences across the switch do not grow. It can keep the original. These are local comparisons of discrete positions on a uniform clock. They require no motor limits, URDF, logs or model access.
 
-**What changed on trained ACT predictions?** The table shows paired medians over switches, each time comparing the proposal with and without refinement. Negative values mean smaller peaks or smaller RMS distance to the new prediction.
+**What changed on trained ACT predictions?** The table shows paired medians over switches, comparing each proposal with and without the default refinement. Negative values mean smaller peaks or smaller RMS distance to the new prediction.
 
-| Input | Original proposal | Peak step | Peak third difference | Prediction error |
-| --- | --- | ---: | ---: | ---: |
-| SO recordings, 427 switches | Linear | −7.7% | −11.5% | −21.0% |
-| OpenArm simulation, 188 switches | Linear | −10.2% | −10.8% | −19.3% |
-| SO recordings | Open-RAIL minimum-jerk fuser | −13.2% | ≈ 0% | −22.4% |
-| OpenArm simulation | Open-RAIL minimum-jerk fuser | −16.3% | ≈ 0% | −22.2% |
+| Input | Original proposal | Peak step | Peak Δ³ | RMS Δ³ | Prediction error |
+| --- | --- | ---: | ---: | ---: | ---: |
+| SO recordings, 427 switches | Linear | −7.7% | −11.5% | −20.0% | −21.0% |
+| OpenArm simulation, 188 switches | Linear | −10.2% | −10.8% | −25.1% | −19.3% |
+| SO | Open-RAIL fuser, 7Δt | −13.2% | 0% | −2.9% | −22.4% |
+| OpenArm | Open-RAIL fuser, 7Δt | −16.3% | 0% | −5.5% | −22.2% |
+| SO | Analytic quintic, 6Δt | −6.4% | 0% | +0.8% | −15.9% |
+| OpenArm | Analytic quintic, 6Δt | −5.2% | 0% | +0.6% | −13.7% |
 
-A separate squared-jerk optimization achieved smaller RMS third differences. [Inputs, stronger controls, timing and failure cases](benchmarks/handoff/README.md)
+Five editable commands and two fixed endpoints span six intervals. The published fuser scales endpoint derivatives by seven ticks. Our [six-interval control](benchmarks/handoff/duration.md) keeps the same final blend. With this control the step gains shrank and RMS third differences (Δ³) rose. A separate optimizer for squared Δ³ plus tracking achieved lower RMS Δ³ and prediction error than the default. [Inputs, timing and failure cases](benchmarks/handoff/README.md)
 
-**Check the task before deployment.** With LeRobot’s equal blend, closed-loop ALOHA success stayed at 2/20 with 25-tick queries and went from 8/20 to 7/20 with 90-tick queries. At 25 ticks, simulated joint steps grew even as command steps shrank. [Inspect the lost success](https://sige0002.github.io/chunkservo/handoff.html#seed=35&stride=90). Start by comparing without publishing the candidate. This package checks neither hardware nor collisions.
+**What does the option change?** With the 6Δt proposal on OpenArm, the default reduced overall RMS Δ³ by more than 1% at 75 switches. At **74 of those 75**, at least one joint got worse by more than 1%. With the option, **zero** joints got worse in RMS Δ³ across all 188 switches. Median RMS Δ³ fell 7.6% and prediction error fell 13.4% relative to the proposal. The largest simultaneous Δ³ vector length still grew by more than 1% at 39 switches.
+
+**When is it useful?** Against a tuned squared-loss optimizer on those same OpenArm proposals, the option's peak Δ² was more than 1% lower at **111 switches**, more than 1% higher at **0**, and within ±1% at 77. The tuned optimizer achieved lower median RMS Δ³ and prediction error. [Compare the trade-offs and check your own arrays](benchmarks/handoff/rms.md)
+
+**Check the task before deployment.** With LeRobot’s equal blend and the default refinement, closed-loop ALOHA success stayed at 2/20 with 25-tick queries and went from 8/20 to 7/20 with 90-tick queries. At 25 ticks, simulated joint steps grew even as command steps shrank. [Inspect the lost success](https://sige0002.github.io/chunkservo/handoff.html#seed=35&stride=90). The optional mode has only been tested offline. Start by comparing without publishing the candidate. This package checks neither hardware nor collisions.
 
 ## Can a smooth trajectory follow the targets on time?
 

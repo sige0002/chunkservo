@@ -20,7 +20,7 @@ COLS = {"so": tuple(range(5)), "arm": (*range(7), *range(8, 15))}
 PROFILES = ("linear", "equal", "quintic")
 
 
-def pairs(name, cache=None):
+def pairs(name, cache=None, steps=N, skip=SKIP):
     if name == "aloha":
         doc = json.loads((HERE.parent / "act-packets.json").read_text())
         predictions = np.array([c["positions"] for c in doc["chunks"]])
@@ -37,10 +37,10 @@ def pairs(name, cache=None):
             continue
         if tick - starts[j - 1] != STRIDE or indices[starts[j - 1]] != indices[tick]:
             raise ValueError("nonconsecutive predictions")
-        end = tick + SKIP + N + 3
+        end = tick + skip + steps + 3
         # Include every transition with a complete local demonstration window.
         if end <= len(indices) and indices[end - 1] == indices[tick]:
-            demo = action[tick + SKIP : end]
+            demo = action[tick + skip : end]
             yield (
                 int(indices[tick]),
                 int(frames[tick]),
@@ -51,26 +51,26 @@ def pairs(name, cache=None):
             )
 
 
-def deltas(history, q):
-    rows = np.vstack((history, q[: N + 3]))
-    return [np.diff(rows, k, axis=0)[3 - k : N + 3] for k in range(1, 4)]
+def deltas(history, q, steps=N):
+    rows = np.vstack((history, q[: steps + 3]))
+    return [np.diff(rows, k, axis=0)[3 - k : steps + 3] for k in range(1, 4)]
 
 
-def metrics(history, q, raw, demo):
-    differences = deltas(history, q)
+def metrics(history, q, raw, demo, steps=N):
+    differences = deltas(history, q, steps)
     result = dict(
         step=float(abs(differences[0]).max()),
         d2=float(abs(differences[1]).max()),
         d3=float(abs(differences[2]).max()),
         rms_d3=float(np.sqrt(np.mean(differences[2] ** 2))),
-        to_policy=float(np.sqrt(np.mean((q[:N] - raw[:N]) ** 2))),
+        to_policy=float(np.sqrt(np.mean((q[:steps] - raw[:steps]) ** 2))),
     )
     if demo is not None:
-        result["to_demo"] = float(np.sqrt(np.mean((q[:N] - demo[:N]) ** 2)))
+        result["to_demo"] = float(np.sqrt(np.mean((q[:steps] - demo[:steps]) ** 2)))
     return result
 
 
-def controls(history, initial, raw):
+def controls(history, initial, raw, *, extra_weights=()):
     """Independent alternatives, all inside the same positional and peak bounds."""
     # Matrix of finite differences on the five editable ticks with frozen neighbors.
     free = np.eye(N + 6)[:, 3 : N + 3]
@@ -79,7 +79,8 @@ def controls(history, initial, raw):
     caps = np.stack([abs(d).max(axis=0) for d in diff])
     gap = raw[:N] - initial[:N]
     scale = abs(gap).max(axis=0)
-    out = {key: initial.copy() for key in ("line", "min_d3", "d3_track")}
+    objectives = (("min_d3", 0), ("d3_track", 1), *extra_weights)
+    out = {"line": initial.copy(), **{key: initial.copy() for key, _ in objectives}}
     for axis, s in enumerate(scale):
         if not s or min(caps[:, axis]) == 0:
             continue
@@ -101,7 +102,7 @@ def controls(history, initial, raw):
         out["line"][:N, axis] += alpha * gap[:, axis]
         # Discrete minimum squared third difference, alone and with unit
         # squared tracking loss. Same box and peak constraints as our method.
-        for method, weight in (("min_d3", 0), ("d3_track", 1)):
+        for method, weight in objectives:
             h = ops[2].T @ ops[2] + weight * np.eye(N)
             linear = ops[2].T @ current[2] - weight * d
             z, _, status, _ = daqp.solve(
@@ -126,8 +127,8 @@ def controls(history, initial, raw):
     return out
 
 
-def openrail(root):
-    """Use the published Open-RAIL minimum-jerk fuser over five editable rows."""
+def openrail(root, steps=N, skip=SKIP):
+    """Use the published Open-RAIL minimum-jerk fuser with two fixed endpoints."""
     from ml_collections import ConfigDict
 
     hashes = {
@@ -141,7 +142,7 @@ def openrail(root):
     from client.core.inter_chunk_fuser import InterChunkFuser
 
     cfg = ConfigDict(
-        dict(inter_chunk_mode="min_jerk", max_transition_steps=N + 2, adaptive_factor=1.0)
+        dict(inter_chunk_mode="min_jerk", max_transition_steps=steps + 2, adaptive_factor=1.0)
     )
     fuser = InterChunkFuser(cfg, simulation_mode=True)
 
@@ -155,16 +156,16 @@ def openrail(root):
             velocity.T.copy(),
             acceleration.T.copy(),
             np.arange(len(incoming)) / fps,
-            SKIP - 1,
+            skip - 1,
             h[-1],
             (h[-1] - h[-2]) * fps,
             np.diff(h, 2, axis=0)[0] * fps**2,
         )
-        if i != SKIP - 1:
+        if i != skip - 1:
             raise ValueError("unexpected Open-RAIL alignment")
         np.testing.assert_equal(q[:, i], h[-1])
-        np.testing.assert_equal(q[:, SKIP + N :].T, incoming[SKIP + N :])
-        return q[:, SKIP:].T
+        np.testing.assert_equal(q[:, skip + steps :].T, incoming[skip + steps :])
+        return q[:, skip:].T
 
     return fuse
 
